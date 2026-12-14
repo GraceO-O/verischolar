@@ -126,7 +126,7 @@ UPDATE applications SET status = 'Forwarded to Providers' WHERE status = 'Forwar
 
 ALTER TABLE applications
     ADD CONSTRAINT applications_status_check CHECK (status IN (
-        'Submitted', 'Under Review', 'Action Required', 'Requirements Complete', 'Forwarded to Providers'
+        'Submitted', 'Under Review', 'Action Required', 'Requirements Complete', 'Requirements Verified', 'Forwarded to Providers'
     ));
 
 -- 8. Students log in with their email: student number is no longer collected
