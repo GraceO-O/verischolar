@@ -1,4 +1,8 @@
 <?php
+// Pansamantalang ayos: alisin ang naligaw na "\" na linya sa output (burahin ang tunay na sanhi sa header.php)
+ob_start(function ($buf) {
+    return preg_replace('/^[ \t]*\\\\[ \t]*\R/m', '', $buf, 1);
+});
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../includes/services/mailer.php';
 
@@ -93,6 +97,34 @@ $area = 'student';
 $nav = 'login';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+/* Compact na button (kapareho ng staff log in at student log in) */
+.auth-card .btn-pup-sm {
+    width: 220px;
+    max-width: 100%;
+    min-height: 38px;
+    font-size: .9rem;
+}
+
+/* Parehong style ng staff log in */
+.auth-card { max-width:420px; margin:2rem auto 0; padding:1.5rem; }
+.auth-card a { color:#7A1313; }
+.auth-card .form-control:focus { border-color:#E0A030; box-shadow:0 0 0 .2rem rgba(224,160,48,.25); }
+.auth-card, .auth-card input, .auth-card button { font-family:"Inter","Segoe UI",Arial,sans-serif; }
+.auth-card .page-title { margin:0 0 .25rem; padding:0; border:0; font-family:"Inter","Segoe UI",Arial,sans-serif !important; letter-spacing:-.01em; font-weight:700; font-size:1.25rem !important; color:#6B1A1A; }
+.auth-card .form-label { margin-bottom:.35rem; font-size:.82rem; font-weight:600; color:#3D3A34; }
+.auth-card input.form-control { height:38px !important; min-height:38px !important; padding-top:.3rem; padding-bottom:.3rem; font-size:.875rem !important; }
+.auth-card .mb-3 { margin-bottom:.75rem !important; }
+.auth-card .auth-switch { margin-top:1.25rem; text-align:center; font-size:.9rem; }
+@media (max-width:576px) { .auth-card { padding:1.1rem; margin-top:1rem; } }
+
+/* Itago ang built-in na mata ng Edge/Chrome, para isa lang ang makita */
+.auth-card input[type="password"]::-ms-reveal,
+.auth-card input[type="password"]::-ms-clear { display:none !important; }
+.auth-card input::-webkit-credentials-auto-fill-button,
+.auth-card input::-webkit-contacts-auto-fill-button { visibility:hidden; display:none !important; pointer-events:none; }
+</style>
 <div class="panel auth-card">
     <h1 class="h4 page-title">Forgot Password</h1>
     <p class="text-muted small">Reset your VeriScholar student account password.</p>
@@ -103,7 +135,7 @@ require __DIR__ . '/../../includes/layout/header.php';
         <?= csrf_field() ?><input type="hidden" name="action" value="send_code">
         <label class="form-label" for="email">Registered Email Address</label>
         <input class="form-control mb-3" type="email" id="email" name="email" required>
-        <button class="btn btn-pup w-100">Send Reset Code</button>
+        <button class="btn btn-sm btn-pup btn-pup-sm d-block mx-auto">Send Reset Code</button>
     </form>
     <?php else: ?>
     <form method="post">
@@ -114,7 +146,7 @@ require __DIR__ . '/../../includes/layout/header.php';
         <input class="form-control mb-3" type="password" id="password" name="password" required>
         <label class="form-label" for="password2">Confirm New Password</label>
         <input class="form-control mb-3" type="password" id="password2" name="password2" required>
-        <button class="btn btn-pup w-100">Reset Password</button>
+        <button class="btn btn-sm btn-pup btn-pup-sm d-block mx-auto">Reset Password</button>
     </form>
     <?php endif; ?>
     <div class="auth-switch"><a href="<?= url('student/account/auth.php?tab=login') ?>">Back to Log In</a></div>

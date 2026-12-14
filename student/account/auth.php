@@ -1,4 +1,8 @@
 <?php
+// Pansamantalang ayos: alisin ang naligaw na "\" na linya sa output (burahin ang tunay na sanhi sa header.php)
+ob_start(function ($buf) {
+    return preg_replace('/^[ \t]*\\\\[ \t]*\R/m', '', $buf, 1);
+});
 require_once __DIR__ . '/../../config/config.php';
 require_once __DIR__ . '/../../includes/services/mailer.php';
 
@@ -295,6 +299,113 @@ $pwHint    = 'At least 8 characters, with one uppercase letter and two numbers.'
 $verifying = ($tab === 'signup' && $pending);
 $cardClass = ($tab === 'signup' && !$pending) ? 'auth-card auth-wide' : 'auth-card';
 ?>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+/* Student authentication layout */
+.auth-card {
+    width: min(100% - 2rem, 460px);
+    max-width: 460px;
+    margin: 1.5rem auto 0;
+    padding: clamp(1.25rem, 3vw, 2rem);
+}
+.auth-card.auth-wide {
+    width: min(100% - 2rem, 760px);
+    max-width: 760px;
+}
+.auth-card .logo { display:block; width:64px; height:64px; margin:0 auto .65rem; object-fit:contain; }
+.auth-head { text-align:center; margin-bottom:1.25rem; }
+.auth-title { font-size:1.5rem; margin:0 0 .25rem; padding:0; border:0; color:#6B1A1A; }
+.auth-sub { margin:0; font-size:.9rem; color:#5B5547; }
+.auth-card .form-label { display:block; margin-bottom:.4rem; font-size:.88rem; font-weight:600; color:#3D3A34; }
+.auth-card .form-control, .auth-card .form-select { min-height:44px; border-radius:9px; }
+.auth-card .form-control:focus, .auth-card .form-select:focus { border-color:#E0A030; box-shadow:0 0 0 .2rem rgba(224,160,48,.2); }
+.auth-card .btn-pup { min-height:44px; border-radius:9px; }
+.auth-card a, .auth-card + p a { color:#7A1313; }
+.auth-group { padding-bottom:.45rem; border-bottom:1px solid #E6E0D3; font-size:.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#7A1313; }
+.auth-switch { margin-top:1.1rem; padding-top:1rem; border-top:1px solid #E6E0D3; text-align:center; font-size:.9rem; }
+#existing-scholarship-fields { margin-left:0; margin-right:0; padding:0; }
+
+/* Data Privacy Notice */
+.privacy-consent { border:1px solid #E6E0D3; border-radius:10px; padding:1rem; background:#fff; }
+.privacy-consent-heading { display:flex; align-items:center; gap:.7rem; margin-bottom:.7rem; }
+.privacy-icon { flex:0 0 36px; height:36px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#FBF0D2; color:#7A1313; }
+.privacy-consent-heading h2 { margin:0 0 .15rem; font-size:1rem; line-height:1.3; color:#6B1A1A; }
+.privacy-consent-heading p { margin:0; font-size:.8rem; color:#5B5547; }
+.privacy-scroll-box { height:160px; overflow-y:auto; padding:.8rem 1rem; background:#FAF8F3; border:1px solid #E6E0D3; border-radius:8px; text-align:left; }
+.privacy-scroll-box:focus { outline:2px solid #E0A030; outline-offset:1px; }
+.privacy-scroll-box h3 { margin:.75rem 0 .25rem; font-size:.84rem; line-height:1.4; color:#6B1A1A; }
+.privacy-scroll-box h3:first-child { margin-top:0; }
+.privacy-scroll-box p { margin:0 0 .4rem; font-size:.8rem; line-height:1.5; color:#3D3A34; }
+.privacy-scroll-box .privacy-law-note { margin-top:.8rem; font-style:italic; color:#5B5547; }
+.privacy-end-marker { margin-top:.6rem; padding-top:.6rem; border-top:1px solid #E6E0D3; text-align:center; font-size:.8rem; font-weight:600; color:#256B3E; }
+.privacy-scroll-hint { display:flex; gap:.5rem; margin:.6rem 0; font-size:.8rem; line-height:1.45; color:#8A5A00; }
+.privacy-scroll-hint.is-complete { color:#256B3E; }
+.privacy-check-row { display:flex; align-items:flex-start; gap:.6rem; margin:0; font-size:.82rem; line-height:1.5; cursor:pointer; }
+.privacy-check-row input { flex:0 0 17px; width:17px; height:17px; margin:.15rem 0 0; accent-color:#7A1313; }
+@media (max-width:767.98px) {
+    .auth-card.auth-wide { width:min(100% - 1.25rem, 620px); }
+}
+@media (max-width:575.98px) {
+    .auth-card, .auth-card.auth-wide { width:calc(100% - 1rem); margin-top:.75rem; padding:1rem; }
+    .privacy-consent { padding:.8rem; }
+    .privacy-scroll-box { height:150px; }
+}
+/* Mata sa password: walang box sa hover, click at focus */
+.auth-card .mb-3 button,
+.auth-card .mb-3 button:hover,
+.auth-card .mb-3 button:focus,
+.auth-card .mb-3 button:active,
+.auth-card .mb-3 button:focus-visible,
+.auth-card .col-md-6 button,
+.auth-card .col-md-6 button:hover,
+.auth-card .col-md-6 button:focus,
+.auth-card .col-md-6 button:active,
+.auth-card .col-md-6 button:focus-visible {
+  background:transparent !important; border:0 !important; outline:0 !important; box-shadow:none !important;
+  color:#7A1313 !important; -webkit-tap-highlight-color:transparent; }
+.auth-card .mb-3 button:focus-visible,
+.auth-card .col-md-6 button:focus-visible { color:#C58A1C !important; }
+
+/* Itago ang built-in na mata/clear button ng browser (Edge/Chrome), para isa lang ang makita */
+.auth-card input[type="password"]::-ms-reveal,
+.auth-card input[type="password"]::-ms-clear {
+    display: none !important;
+}
+.auth-card input::-webkit-credentials-auto-fill-button,
+.auth-card input::-webkit-contacts-auto-fill-button {
+    visibility: hidden;
+    display: none !important;
+    pointer-events: none;
+}
+
+/* Compact na button (kapareho ng staff log in) */
+.auth-card .btn-pup-sm {
+    width: 220px;
+    max-width: 100%;
+    min-height: 38px;
+    font-size: .9rem;
+}
+
+/* Malinis na font (kapareho ng staff log in) */
+.auth-card, .auth-card input, .auth-card select, .auth-card button { font-family:"Inter","Segoe UI",Arial,sans-serif; }
+.auth-card .auth-title,
+.auth-card .privacy-consent h2,
+.auth-card .privacy-scroll-box h3 { font-family:"Inter","Segoe UI",Arial,sans-serif !important; letter-spacing:-.01em; }
+.auth-card .auth-title { font-weight:700; }
+.auth-card .privacy-consent-heading h2 { font-size:.95rem; font-weight:700; }
+.auth-card .privacy-scroll-box h3 { font-size:.82rem; font-weight:600; color:#5C1414; }
+.auth-card .privacy-scroll-box p { font-size:.8rem; line-height:1.65; color:#45413B; }
+.auth-card .privacy-check-row { font-size:.8rem; line-height:1.55; }
+
+/* Mas maliit at balanse na fill-up (kapareho ng staff log in) */
+.auth-card:not(.auth-wide) { max-width:420px; }
+.auth-card .logo { width:60px; height:60px; }
+.auth-card .auth-title { font-size:1.25rem !important; }
+.auth-card .form-label { font-size:.82rem; }
+.auth-card input.form-control:not(.form-control-lg),
+.auth-card select.form-select { height:38px !important; min-height:38px !important; padding-top:.3rem; padding-bottom:.3rem; font-size:.875rem !important; }
+.auth-card .mb-3 { margin-bottom:.75rem !important; }
+</style>
 <div class="panel <?= $cardClass ?>">
     <div class="auth-head">
         <img class="logo" src="<?= url('images/PUPLogo.png') ?>" alt="PUP Logo" onerror="this.style.display='none'">
@@ -405,9 +516,9 @@ $cardClass = ($tab === 'signup' && !$pending) ? 'auth-card auth-wide' : 'auth-ca
         <section class="privacy-consent mt-4" aria-labelledby="privacy-title">
             <div class="privacy-consent-heading">
                 <span class="privacy-icon"><i class="bi bi-shield-lock-fill"></i></span>
-                <div><h2 id="privacy-title">Data Privacy Notice &amp; Terms of Use</h2><p>Read the complete notice before creating your account.</p></div>
+                <div><h2 id="privacy-title">Data Privacy Notice &amp; Terms of Use</h2><p>Please review this notice in full before creating your account.</p></div>
             </div>
-            <div class="privacy-scroll-box" id="privacyScrollBox" tabindex="0" role="region" aria-label="VeriScholar Data Privacy Notice. Scroll to the bottom to enable the agreement checkbox.">
+            <div class="privacy-scroll-box" id="privacyScrollBox" tabindex="0" role="region" aria-label="VeriScholar Data Privacy Notice. Please read the entire notice to enable the consent checkbox.">
                 <h3>1. Information we collect</h3>
                 <p>When you create an account or use VeriScholar, you may provide personal information such as your name, birthday, email address, academic program, year and section, scholarship information, and documents required for an application. The system may also keep application status, submission records, and basic account activity needed to operate and protect the service.</p>
                 <h3>2. Why we use your information</h3>
@@ -427,13 +538,13 @@ $cardClass = ($tab === 'signup' && !$pending) ? 'auth-card auth-wide' : 'auth-ca
                 <p class="privacy-law-note">This notice is guided by the principles of the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
                 <div class="privacy-end-marker"><i class="bi bi-check2-circle"></i> End of Data Privacy Notice</div>
             </div>
-            <div class="privacy-scroll-hint" id="privacyScrollHint"><i class="bi bi-arrow-down-circle"></i> Scroll inside the notice to the very bottom to continue.</div>
+            <div class="privacy-scroll-hint" id="privacyScrollHint"><i class="bi bi-info-circle"></i> <span id="privacyStatus" aria-live="polite">Kindly read the entire notice to proceed.</span></div>
             <label class="privacy-check-row" for="privacy_ack">
                 <input type="checkbox" id="privacy_ack" name="privacy_ack" value="1" required disabled>
-                <span>I have read and understood the full Data Privacy Notice and agree to the collection and processing of my information for the scholarship application purposes explained above.</span>
+                <span>I confirm that I have read and understood the Data Privacy Notice and Terms of Use, and I consent to the collection and processing of my personal information for scholarship application purposes.</span>
             </label>
         </section>
-        <button class="btn btn-pup w-100 mt-4" id="createAccountBtn" disabled>Create Account</button>
+        <button class="btn btn-sm btn-pup btn-pup-sm d-block mx-auto mt-4" id="createAccountBtn" disabled>Create Account</button>
     </form>
     <div class="auth-switch">Already have an account? <a href="<?= url('student/account/auth.php?tab=login') ?>">Log in</a></div>
 
@@ -453,7 +564,7 @@ $cardClass = ($tab === 'signup' && !$pending) ? 'auth-card auth-wide' : 'auth-ca
             <input class="form-control" type="password" id="l_password" name="password" required autocomplete="current-password">
         </div>
         <div class="text-end mb-3"><a class="small" href="<?= url('student/account/forgot_password.php') ?>">Forgot Password?</a></div>
-        <button class="btn btn-pup w-100">Log In</button>
+        <button class="btn btn-sm btn-pup btn-pup-sm d-block mx-auto mt-3">Log In</button>
     </form>
     <div class="auth-switch">No account yet? <a href="<?= url('student/account/auth.php?tab=signup') ?>">Create an account</a></div>
     <?php endif; ?>
@@ -471,19 +582,19 @@ document.addEventListener('DOMContentLoaded', function () {
     var createBtn = document.getElementById('createAccountBtn');
     if (privacyBox && privacyCheck && privacyHint && createBtn) {
         var reachedEnd = false;
+        var status = document.getElementById('privacyStatus');
+        var icon = privacyHint.querySelector('i');
         var checkPrivacyScroll = function () {
             if (reachedEnd) return;
             if (privacyBox.scrollTop + privacyBox.clientHeight >= privacyBox.scrollHeight - 12) {
                 reachedEnd = true;
                 privacyCheck.disabled = false;
                 privacyHint.classList.add('is-complete');
-                privacyHint.innerHTML = '<i class="bi bi-check-circle-fill"></i> You reached the end. You may now confirm that you have read the notice.';
+                icon.className = 'bi bi-check-circle-fill';
+                status.textContent = 'Notice reviewed. Please tick the box below to give your consent.';
             }
         };
         privacyBox.addEventListener('scroll', checkPrivacyScroll);
-        privacyBox.addEventListener('keydown', function (event) {
-            if (event.key === 'End' || event.key === 'PageDown') setTimeout(checkPrivacyScroll, 0);
-        });
         privacyCheck.addEventListener('change', function () { createBtn.disabled = !(reachedEnd && privacyCheck.checked); });
     }
 });

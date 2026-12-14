@@ -106,12 +106,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($p['status'] === 'Needs Correction') { $flagged[] = $p['doc']['requirement_name']; }
                 }
 
-                // The overall status follows the document review (trg_audit_application_status logs the change)
+                // Let the database be the source of truth for the overall status.
+                // fn_validate_application_status() checks application_documents directly,
+                // so verify the persisted rows after all sp_review_document() calls.
                 $old = $app['status'];
-                if ($anyNeeds)                          { $new = 'Under Review'; }
-                elseif ($allVerified && $docs)          { $new = 'Requirements Verified'; }
-                elseif ($changedCount > 0 || $old === 'Requirements Verified') { $new = 'Under Review'; }
-                else                                    { $new = $old; }
+                $remaining = $pdo->prepare(
+                    "SELECT COUNT(*) FROM application_documents
+                     WHERE application_id = ? AND status <> 'Verified'"
+                );
+                $remaining->execute([$appId]);
+                $unverifiedCount = (int)$remaining->fetchColumn();
+
+                if ($anyNeeds || $unverifiedCount > 0) {
+                    $new = 'Under Review';
+                } elseif ($docs && $unverifiedCount === 0) {
+                    $new = 'Requirements Verified';
+                } elseif ($changedCount > 0 || $old === 'Requirements Verified') {
+                    $new = 'Under Review';
+                } else {
+                    $new = $old;
+                }
 
                 $pendingNotifications = [];
                 if ($new !== $old) {
@@ -133,13 +147,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 flash($changedCount ? 'success' : 'info', $changedCount ? 'Document review saved.' : 'No changes to save.');
-            } catch (PDOException $ex) {
-                if ($pdo->inTransaction()) { $pdo->rollBack(); }
+            } catch (Throwable $ex) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                // Keep the detailed database error in the PHP/Apache error log.
+                // Do not expose SQL details to the browser.
+                error_log(
+                    'VeriScholar document review failed for application ' . $appId .
+                    ', staff ' . $staffId . ': ' . get_class($ex) . ': ' . $ex->getMessage()
+                );
+
                 $dbMessage = $ex->getMessage();
                 if (stripos($dbMessage, 'No available scholarship slots remain') !== false) {
                     flash('warning', 'No available scholarship slots remain. The documents were not marked as verified.');
                 } else {
-                    flash('danger', 'Could not save the review. Please try again.');
+                    flash('danger', 'Could not save the review. Please try again. Check the server error log for the exact cause.');
                 }
             }
             redirect($self);
@@ -168,12 +192,92 @@ $area = 'staff';
 $nav  = 'monitor';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="<?= url('staff/monitoring/monitor.php') ?>">Monitor</a></li>
-        <li class="breadcrumb-item"><a href="<?= url('staff/applicants/applicants.php?id=' . (int)$app['scholarship_id']) ?>"><?= e($app['title']) ?></a></li>
-        <li class="breadcrumb-item active"><?= e($app['full_name']) ?></li>
-    </ol>
+<style>
+/* Walang underline sa mga button */
+.panel .btn,
+.panel label.btn,
+.panel .btn:hover,
+.panel .btn:focus {
+    text-decoration: none;
+}
+
+/* Action bar sa ilalim ng Submitted Requirements: Verify all | Save | paalala sa tabi */
+.review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+.review-actions .btn { white-space: nowrap; }
+.review-actions .review-note {
+    flex: 1 1 260px;
+    min-width: 0;
+    margin: 0;
+    font-size: .8rem;
+    line-height: 1.45;
+}
+
+/* Forwarded to provider: berde (hindi asul), kapareho ng "Forwarded" sa notifications */
+.badge-forwarded {
+    background: #256B3E;
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Review buttons: malambot na kulay (hindi solid), akma sa palette ng site */
+.doc-review .btn-group .btn { background: #fff; font-weight: 500; }
+.doc-review .btn-outline-success   { color: #256B3E; border-color: #C5DBCC; }
+.doc-review .btn-outline-danger    { color: #7A1313; border-color: #E3C9C6; }
+.doc-review .btn-outline-secondary { color: #5B5547; border-color: #D9D3C5; }
+
+.doc-review .btn-outline-success:hover   { background: #F1F7F3; color: #256B3E; border-color: #256B3E; }
+.doc-review .btn-outline-danger:hover    { background: #FAF0EF; color: #7A1313; border-color: #7A1313; }
+.doc-review .btn-outline-secondary:hover { background: #F5F2EA; color: #3D3A34; border-color: #8C8576; }
+
+/* Napili (checked): light tint + may border, hindi solid */
+.doc-review .btn-check:checked + .btn-outline-success   { background: #E4F0E8; color: #1E5A33; border-color: #256B3E; font-weight: 700; }
+.doc-review .btn-check:checked + .btn-outline-danger    { background: #F7E6E4; color: #7A1313; border-color: #7A1313; font-weight: 700; }
+.doc-review .btn-check:checked + .btn-outline-secondary { background: #ECE8DD; color: #3D3A34; border-color: #8C8576; font-weight: 700; }
+.doc-review .btn-check:focus-visible + .btn { box-shadow: 0 0 0 .2rem rgba(224,160,48,.25); }
+
+/* Row na Needs Correction: mahinang tint, hindi matingkad na pink */
+.doc-row.needs-fix { background: #FCF6F4; border-color: #E3C9C6; }
+
+/* Verify all: kapareho ng palette */
+#verify-all { color: #256B3E; border-color: #256B3E; background: #fff; }
+#verify-all:hover:not(:disabled) { background: #E4F0E8; color: #1E5A33; border-color: #256B3E; }
+#verify-all:disabled { color: #8A9A8F; border-color: #C9D4CC; }
+
+/* Breadcrumb na naka-button: Monitor > Scholarship > Pangalan ng student */
+.crumb-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: 1rem; }
+.crumb-btn {
+    display: inline-block;
+    max-width: 360px;
+    padding: .35rem .85rem;
+    border: 1px solid #E0D9C9;
+    border-radius: 8px;
+    background: #fff;
+    color: #7A1313;
+    font-size: .85rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+a.crumb-btn:hover { background: #FBF0D2; border-color: #E0A030; color: #5C1414; text-decoration: none; }
+a.crumb-btn:focus-visible { outline: 2px solid #E0A030; outline-offset: 2px; }
+.crumb-current { font-size: .9rem; font-weight: 600; color: #3D3A34; }
+.crumb-sep { font-size: .7rem; color: #8C8576; }
+@media (max-width: 575.98px) { .crumb-btn { max-width: 100%; } }
+</style>
+<nav class="crumb-nav" aria-label="breadcrumb">
+    <a class="crumb-btn" href="<?= url('staff/monitoring/monitor.php') ?>">Monitor</a>
+    <i class="bi bi-chevron-right crumb-sep" aria-hidden="true"></i>
+    <a class="crumb-btn" href="<?= url('staff/applicants/applicants.php?id=' . (int)$app['scholarship_id']) ?>" title="<?= e($app['title']) ?>"><?= e($app['title']) ?></a>
+    <i class="bi bi-chevron-right crumb-sep" aria-hidden="true"></i>
+    <span class="crumb-current" aria-current="page"><?= e($app['full_name']) ?></span>
 </nav>
 
 <?php if ($errors): ?>
@@ -201,7 +305,7 @@ require __DIR__ . '/../../includes/layout/header.php';
             <div class="small text-muted mt-1">Submitted <?= fmt_date($app['submitted_at'], 'M d, Y g:i A') ?><br>Deadline <?= fmt_date($app['deadline']) ?></div>
             <div class="mt-2 small">
                 <?php if (!empty($app['forwarded_at'])): ?>
-                    <span class="badge bg-primary">Forwarded to provider</span> <?= fmt_date($app['forwarded_at'], 'M d, Y g:i A') ?>
+                    <span class="badge badge-forwarded">Forwarded to provider</span> <?= fmt_date($app['forwarded_at'], 'M d, Y g:i A') ?>
                 <?php else: ?>
                     <span class="text-muted">Not yet forwarded to the provider</span>
                 <?php endif; ?>
@@ -270,11 +374,14 @@ require __DIR__ . '/../../includes/layout/header.php';
                 </div>
             <?php endforeach; ?>
             </div>
-            <?php if (!$locked && count($docs) > 1): ?>
-            <button type="button" class="btn btn-outline-success me-1" id="verify-all" <?= ($locked || $hasCorrection || count($currentFileByDoc) !== count($docs)) ? "disabled" : "" ?>><i class="bi bi-check-all"></i> Verify all</button>
-            <?php endif; ?>
-            <button class="btn btn-pup px-4" <?= $locked ? 'disabled' : '' ?>><i class="bi bi-check2-circle"></i> Save Document Review</button>
-            <span class="small text-muted ms-2"><?= $locked ? 'Already forwarded to the Providers, so documents are locked.' : 'Marking a document “Needs Correction” keeps the application Under Review and notifies the student.' ?></span>
+
+            <div class="review-actions">
+                <?php if (!$locked && count($docs) > 1): ?>
+                <button type="button" class="btn btn-outline-success" id="verify-all" <?= ($locked || $hasCorrection || count($currentFileByDoc) !== count($docs)) ? "disabled" : "" ?>><i class="bi bi-check-all"></i> Verify all</button>
+                <?php endif; ?>
+                <button class="btn btn-pup px-4" <?= $locked ? 'disabled' : '' ?>><i class="bi bi-check2-circle"></i> Save Document Review</button>
+                <span class="review-note text-muted"><?= $locked ? 'Already forwarded to the Providers, so documents are locked.' : 'Marking a document “Needs Correction” keeps the application Under Review and notifies the student.' ?></span>
+            </div>
         </form>
 
         <details class="panel">

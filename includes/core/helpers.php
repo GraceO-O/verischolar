@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const APP_ASSET_VERSION = '20261214-about-help-fab-fix';
+const APP_ASSET_VERSION = '20261214-notification-clear-all-fix';
 
 /** Applicants must be at least this old on the day they apply. */
 const MIN_APPLICANT_AGE = 18;

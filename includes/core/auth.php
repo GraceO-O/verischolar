@@ -61,8 +61,14 @@ function current_staff(): ?array
     $st->execute([$_SESSION['staff_id']]);
     $row = $st->fetch();
     if (!$row || !(int)$row['is_active']) {
-        unset($_SESSION['staff_id'], $_SESSION['staff_name']);
+        unset($_SESSION['staff_id'], $_SESSION['staff_name'], $_SESSION['staff_role']);
+        db_sync_role();
         return null;
+    }
+    $role = $row['role'] ?? 'staff';
+    if (($_SESSION['staff_role'] ?? '') !== $role) {
+        $_SESSION['staff_role'] = $role;
+        db_sync_role();
     }
     return $row;
 }

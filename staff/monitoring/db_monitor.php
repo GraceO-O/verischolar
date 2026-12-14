@@ -4,8 +4,9 @@ require_staff();
 
 $pdo = db();
 
-// 1. Live node & volume metrics
+// 1. Live node, role & volume metrics
 $inRecovery = (bool)$pdo->query('SELECT pg_is_in_recovery()')->fetchColumn();
+$dbRole     = (string)$pdo->query('SELECT current_user')->fetchColumn();
 $logTotal   = (int)$pdo->query('SELECT COUNT(*) FROM activity_log')->fetchColumn();
 $qPending   = (int)$pdo->query('SELECT COUNT(*) FROM email_queue WHERE sent_at IS NULL')->fetchColumn();
 $qSent      = (int)$pdo->query('SELECT COUNT(*) FROM email_queue WHERE sent_at IS NOT NULL')->fetchColumn();
@@ -70,7 +71,7 @@ require __DIR__ . '/../../includes/layout/header.php';
     <div class="col-6 col-lg-3">
         <div class="stat-card">
             <div class="num fs-5"><?= $inRecovery ? 'Standby (RO)' : 'Primary (RW)' ?></div>
-            <div class="text-muted small">PostgreSQL Node</div>
+            <div class="text-muted small">PostgreSQL Node · Role: <code><?= e($dbRole) ?></code></div>
         </div>
     </div>
     <div class="col-6 col-lg-3">

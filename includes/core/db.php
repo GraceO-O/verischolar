@@ -23,6 +23,7 @@ function db(): PDO
                     PDO::ATTR_EMULATE_PREPARES   => false,
                 ]
             );
+            db_sync_role($pdo);
         } catch (PDOException $e) {
             error_log('VeriScholar DB connection failed: ' . $e->getMessage());
             http_response_code(500);
@@ -30,4 +31,23 @@ function db(): PDO
         }
     }
     return $pdo;
+}
+
+/**
+ * Applies the PostgreSQL least-privilege role matching the active PHP session.
+ */
+function db_sync_role(?PDO $pdo = null): void
+{
+    $pdo ??= db();
+    $role = null;
+    if (!empty($_SESSION['staff_id'])) {
+        $role = ($_SESSION['staff_role'] ?? 'staff') === 'admin' ? 'verischolar_admin' : 'verischolar_staff';
+    } elseif (!empty($_SESSION['student_id'])) {
+        $role = 'verischolar_student';
+    }
+    try {
+        $pdo->exec($role !== null ? "SET ROLE $role" : 'RESET ROLE');
+    } catch (PDOException $e) {
+        error_log('VeriScholar SET ROLE skipped: ' . $e->getMessage());
+    }
 }

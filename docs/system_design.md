@@ -1,191 +1,16 @@
-# IV. Proposed System Design — VeriScholar
+# IV. Proposed System Design (Backend) — VeriScholar
 
 **System:** VeriScholar — Scholarship Application Document Submission and Monitoring System  
 **Institution:** Polytechnic University of the Philippines – Sto. Tomas Campus (Office of Student Affairs and Services)
 
 ---
 
-## A. System & Frontend Design
+## Backend Design
 
-### System Flowchart
-
-The flowchart below illustrates the complete end-to-end user flow across the **Student Portal** and **OSAS Staff Portal**, starting from `index.php`.
-
-```mermaid
-flowchart TD
-    Start(["Start: index.php"]) --> Role{"Select Role"}
-
-    Role -->|Student| SHome["student/home.php (Browse Scholarships)"]
-    SHome --> SDetail["Open Scholarship Detail Modal"]
-    SDetail --> SAuthCheck{"Logged In?"}
-    SAuthCheck -->|No| SAuth["student/auth.php (Login or Signup + OTP)"]
-    SAuth --> SApply
-    SAuthCheck -->|Yes| SApply["student/apply.php (Fill Info & Upload Docs)"]
-    SApply --> SSubmit["CALL sp_create_application() + Queue Email"]
-    SSubmit --> SMyApps["student/my_applications.php (Track Status)"]
-    SMyApps --> SAppView["student/application.php (Details & History)"]
-    SAppView --> SFix{"Any Doc Needs Correction?"}
-    SFix -->|Yes| SReupload["Upload New File Version (v2+)"]
-    SReupload --> SAppView
-    SFix -->|No| SEnd(["Wait for OSAS Review"])
-
-    Role -->|OSAS Staff| StLogin["staff/login.php"]
-    StLogin --> StPwdCheck{"Must Change Password?"}
-    StPwdCheck -->|Yes| StAccount["staff/account.php (Update Password)"]
-    StAccount --> StHome
-    StPwdCheck -->|No| StHome["staff/home.php (Stats & Scholarship Grid)"]
-    StHome --> StAction{"Staff Action"}
-    StAction -->|Add / Edit Scholarship| StForm["staff/scholarship_form.php (Cropper & Reqs)"]
-    StAction -->|Monitor Applicants| StMonitor["staff/monitor.php (Paginated Overview)"]
-    StMonitor --> StList["staff/applicants.php (Filter, Export CSV, Remind)"]
-    StList --> StView["staff/application_view.php (Preview & Review Docs)"]
-    StView --> StReview["CALL sp_review_document() & sp_update_application_status()"]
-    StReview --> StEnd(["Application Updated & Student Notified"])
-    StAction -->|DB & Trigger Monitor| StDBMon["staff/db_monitor.php (Triggers, Logs, Node Status)"]
-```
-
----
-
-## B. Backend Design
-
-### Entity Relationship Diagram (ERD)
-
-The ERD below models the relational PostgreSQL database structure, primary/foreign keys, and cardinalities.
+### 1. Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
-    STUDENTS {
-        int id PK
-        varchar student_no UK
-        varchar full_name
-        varchar email UK
-        date birthday
-        varchar address
-        varchar program
-        varchar year_section
-        varchar password_hash
-        smallint must_change_password
-        timestamp created_at
-    }
-
-    STAFF {
-        int id PK
-        varchar username UK
-        varchar full_name
-        varchar role
-        varchar password_hash
-        smallint is_active
-        smallint must_change_password
-        timestamp created_at
-    }
-
-    PROVIDERS {
-        int id PK
-        varchar name UK
-        varchar cover_image
-        varchar banner_image
-        timestamp created_at
-    }
-
-    SCHOLARSHIPS {
-        int id PK
-        int provider_id FK
-        varchar title
-        varchar provider
-        text description
-        int slots
-        date deadline
-        varchar applicant_type
-        text notes
-        varchar cover_image
-        varchar cover_pos
-        varchar status
-        smallint reopened
-        timestamp created_at
-    }
-
-    SCHOLARSHIP_REQUIREMENTS {
-        int id PK
-        int scholarship_id FK
-        varchar name
-        varchar file_type
-        int sort_order
-        smallint is_active
-    }
-
-    APPLICATIONS {
-        int id PK
-        int student_id FK
-        int scholarship_id FK
-        varchar applicant_type
-        varchar full_name
-        date birthday
-        varchar address
-        varchar program
-        varchar year_section
-        varchar status
-        varchar staff_message
-        timestamp submitted_at
-        timestamp updated_at
-    }
-
-    APPLICATION_DOCUMENTS {
-        int id PK
-        int application_id FK
-        int requirement_id FK
-        varchar requirement_name
-        varchar file_type
-        varchar status
-        varchar staff_comment
-        int reviewed_by FK
-        timestamp reviewed_at
-    }
-
-    DOCUMENT_FILES {
-        int id PK
-        int document_id FK
-        int version_no
-        varchar original_name
-        varchar stored_name
-        varchar mime_type
-        bigint size_bytes
-        smallint is_current
-        timestamp uploaded_at
-    }
-
-    ACTIVITY_LOG {
-        int id PK
-        int application_id FK
-        varchar actor_type
-        int actor_id
-        varchar action
-        text detail
-        timestamp created_at
-    }
-
-    NOTIFICATIONS {
-        int id PK
-        int student_id FK
-        int application_id FK
-        varchar type
-        text message
-        smallint is_read
-        timestamp created_at
-    }
-
-    EMAIL_QUEUE {
-        int id PK
-        varchar to_email
-        varchar to_name
-        varchar subject
-        text body_html
-        text body_text
-        int attempts
-        text last_error
-        timestamp sent_at
-        timestamp created_at
-    }
-
     PROVIDERS ||--o{ SCHOLARSHIPS : "has"
     SCHOLARSHIPS ||--o{ SCHOLARSHIP_REQUIREMENTS : "requires"
     STUDENTS ||--o{ APPLICATIONS : "submits"
@@ -197,24 +22,91 @@ erDiagram
     APPLICATIONS ||--o{ ACTIVITY_LOG : "logs"
     STUDENTS ||--o{ NOTIFICATIONS : "receives"
     APPLICATIONS ||--o{ NOTIFICATIONS : "triggers"
+    SCHOLARSHIPS ||--o{ PROVIDER_SUBMISSIONS : "batches"
+    PROVIDER_SUBMISSIONS ||--o{ PROVIDER_SUBMISSION_ITEMS : "contains"
+    APPLICATIONS ||--o{ PROVIDER_SUBMISSION_ITEMS : "forwarded_in"
 ```
 
 ---
 
-### Database Schema (PostgreSQL 14+)
+### 2. Dataflow Diagram (DFD)
+
+#### Context Diagram (Level 0)
+```mermaid
+flowchart LR
+    Student["Student"]
+    Staff["OSAS Staff / Admin"]
+    Mail["Gmail SMTP"]
+    System(("0.0 VeriScholar System"))
+
+    Student -->|"Registration, Privacy, OTP, Application & Docs"| System
+    System -->|"Scholarships, Status Updates & Notifications"| Student
+    Staff -->|"Scholarship Config, Reviews, Updates & Forwarding"| System
+    System -->|"Applicant Lists, Previews, XLSX & DB Monitor"| Staff
+    System -->|"OTP & Queued Notification Emails"| Mail
+```
+
+#### Level 1 Dataflow Diagram
+```mermaid
+flowchart TD
+    Student["Student"]
+    Staff["OSAS Staff"]
+    SMTP["Gmail SMTP"]
+
+    P1(("1.0 Auth, Privacy & OTP"))
+    P2(("2.0 Scholarship & Provider Mgmt"))
+    P3(("3.0 Application & File Upload"))
+    P4(("4.0 Review, Forwarding & XLSX"))
+    P5(("5.0 Notification & Email Queue"))
+
+    D1[("D1: students / staff / auth")]
+    D2[("D2: providers / scholarships")]
+    D3[("D3: applications / docs / submissions / logs")]
+    D4[("D4: uploads/ Storage")]
+    D5[("D5: notifications / email_queue")]
+
+    Student -->|Credentials, Privacy & OTP| P1
+    Staff -->|Staff Credentials| P1
+    P1 <--> D1
+    Staff -->|Create/Edit Scholarship & Sync Reqs| P2
+    P2 <--> D2
+    P2 -->|Available Scholarships| Student
+    Student -->|Form Data & Files| P3
+    P3 -->|Store Binary Files| D4
+    P3 -->|sp_create_application| D3
+    P3 -->|Trigger Event| P5
+    Staff -->|Review, Send Update & Forward| P4
+    P4 <--> D3
+    P4 -->|Read Preview via download.php| D4
+    P4 -->|Status / Resubmission Event| P5
+    P5 <--> D5
+    P5 -->|In-App Bell| Student
+    P5 -->|Queued SMTP| SMTP
+```
+
+---
+
+### 3. Database Schema (PostgreSQL)
 
 | Table | Purpose | Key Columns & Constraints |
 | :--- | :--- | :--- |
-| `students` | Registered student accounts | `id` (PK), `student_no` (UNIQUE, `LOWER()` index), `full_name`, `email` (UNIQUE, `LOWER()` index), `birthday`, `address`, `program`, `year_section`, `password_hash`, `must_change_password` (`0\|1`), `created_at` |
-| `staff` | OSAS staff & admin accounts | `id` (PK), `username` (UNIQUE), `full_name`, `role` (`'admin'\|'staff'`), `password_hash`, `is_active` (`0\|1`), `must_change_password` (`0\|1`), `created_at` |
+| `students` | Registered student accounts | `id` (PK), `student_no` (nullable UNIQUE), `full_name`, `email` (UNIQUE, `LOWER()` index), `birthday`, `address`, `program`, `year_section`, `password_hash`, `must_change_password`, `privacy_accepted_at`, `privacy_policy_version`, `has_existing_scholarship`, `existing_provider_name`, `existing_scholarship_title`, `existing_scholarship_start_year`, `existing_scholarship_end_year` |
+| `staff` | OSAS staff & admin accounts | `id` (PK), `username` (UNIQUE), `full_name`, `role` (`'admin'\|'staff'`), `password_hash`, `is_active`, `must_change_password` |
 | `providers` | Scholarship provider categories | `id` (PK), `name` (UNIQUE), `cover_image`, `banner_image`, `created_at` |
-| `scholarships` | Scholarship listings | `id` (PK), `provider_id` (FK → `providers`), `title`, `provider`, `description`, `slots` (`>= 1`), `deadline`, `applicant_type` (`'New'\|'Existing'\|'Both'`), `notes`, `cover_image`, `cover_pos`, `status` (`'open'\|'closed'`), `reopened` (`0\|1`) |
-| `scholarship_requirements` | Required documents per scholarship | `id` (PK), `scholarship_id` (FK → `scholarships`), `name`, `file_type` (`'pdf'\|'image'`), `sort_order`, `is_active` (`0\|1`) |
-| `applications` | Student scholarship applications | `id` (PK), `student_id` (FK → `students`), `scholarship_id` (FK → `scholarships`), `UNIQUE (student_id, scholarship_id)`, `applicant_type`, snapshot fields (`full_name`, `birthday`, `address`, `program`, `year_section`), `status`, `staff_message`, `submitted_at`, `updated_at` |
-| `application_documents` | Submitted requirements per application | `id` (PK), `application_id` (FK → `applications`), `requirement_id` (FK), `requirement_name`, `file_type`, `status` (`'Submitted'\|'Verified'\|'Needs Correction'`), `staff_comment`, `reviewed_by` (FK → `staff`), `reviewed_at` |
-| `document_files` | Versioned uploaded files | `id` (PK), `document_id` (FK → `application_documents`), `version_no`, `original_name`, `stored_name`, `mime_type`, `size_bytes`, `is_current` (partial unique index `WHERE is_current = 1`), `uploaded_at` |
-| `activity_log` | Audit & correction history | `id` (PK), `application_id` (FK → `applications`), `actor_type` (`'student'\|'staff'\|'system'`), `actor_id`, `action`, `detail` (`TEXT`), `created_at` |
-| `notifications` | In-app student notifications | `id` (PK), `student_id` (FK → `students`), `application_id` (FK → `applications`), `type`, `message` (`TEXT`), `is_read` (`0\|1`), `created_at` |
+| `scholarships` | Scholarship listings | `id` (PK), `provider_id` (FK → `providers`), `title`, `provider`, `description`, `slots`, `deadline`, `applicant_type`, `notes`, `cover_image`, `cover_pos`, `status` (`'open'\|'closed'`), `reopened` |
+| `scholarship_requirements` | Required documents per scholarship | `id` (PK), `scholarship_id` (FK), `name`, `file_type` (`'pdf'\|'image'`), `sort_order`, `is_active` |
+| `applications` | Student scholarship applications | `id` (PK), `student_id` (FK), `scholarship_id` (FK), `UNIQUE (student_id, scholarship_id)`, `applicant_type`, snapshot fields, `status` (`'Submitted'\|'Under Review'\|'Requirements Verified'\|'Forwarded to Providers'`), `staff_message`, `forwarded_at`, `forwarded_by`, `resubmission_requested_at`, `resubmission_completed_at`, `submitted_at`, `updated_at` |
+| `application_documents` | Submitted requirements per application | `id` (PK), `application_id` (FK), `requirement_id` (FK), `requirement_name`, `file_type`, `status` (`'Submitted'\|'Verified'\|'Needs Correction'`), `staff_comment`, `reviewed_by` (FK → `staff`), `reviewed_at` |
+| `document_files` | Versioned uploaded files | `id` (PK), `document_id` (FK), `version_no`, `original_name`, `stored_name`, `mime_type`, `size_bytes`, `is_current` (partial unique index `WHERE is_current = 1`), `uploaded_at` |
+| `provider_submissions` | Provider forwarding batches | `id` (PK), `scholarship_id` (FK), `submitted_by` (FK → `staff`), `messenger_link`, `notes`, `submitted_at` |
+| `provider_submission_items` | Applications included in a forwarding batch | `id` (PK), `submission_id` (FK → `provider_submissions`), `application_id` (FK → `applications`) |
+| `activity_log` | Audit & correction history (1M+ rows) | `id` (PK), `application_id` (FK), `actor_type`, `actor_id`, `action`, `detail` (`TEXT`), `created_at` |
+| `notifications` | In-app student notifications | `id` (PK), `student_id` (FK), `application_id` (FK), `type`, `message` (`TEXT`), `link_url`, `is_read`, `created_at` |
 | `email_queue` | Async outbound email queue | `id` (PK), `to_email`, `to_name`, `subject`, `body_html`, `body_text`, `attempts`, `last_error`, `sent_at`, `created_at` |
-| `signup_otps` | Pending email OTP verifications | `id` (PK), `email`, `otp_hash`, `payload` (JSON), `attempts`, `expires_at`, `last_sent_at` |
-| `login_attempts` | Login rate-limiting log | `id` (PK), `kind`, `identifier`, `ip`, `attempted_at` |
+| `signup_otps` & `login_attempts` | Auth OTPs & rate limiting | `signup_otps` (`email`, `otp_hash`, `payload`, `attempts`, `expires_at`, `last_sent_at`), `login_attempts` (`kind`, `identifier`, `ip`, `attempted_at`) |
+
+#### Database Programmability & Security
+- **Triggers (`sql/triggers.sql`):** `trg_applications_updated_at`, `trg_sync_app_on_doc_change`, `trg_validate_application_status`, `trg_audit_application_status`, `trg_audit_doc_review`, `trg_prevent_forwarded_doc_edit`, `trg_ensure_single_current_file`, `trg_normalize_student_fields`.
+- **Stored Functions (`sql/functions.sql`):** `fn_get_scholarship_stats()`, `fn_search_applicants()`, `fn_get_student_applications()`, `fn_unread_notification_count()`.
+- **Stored Procedures (`sql/procedures.sql`):** `sp_create_application()`, `sp_review_document()`, `sp_update_application_status()`, `sp_delete_provider()`.
+- **RBAC (`sql/roles.sql`):** Non-superuser least-privilege roles `verischolar_student`, `verischolar_staff`, and `verischolar_admin`.

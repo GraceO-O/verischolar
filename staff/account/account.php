@@ -113,6 +113,29 @@ $area = 'staff';
 $nav  = 'account';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
+<style>
+/* Mata sa password: walang box sa hover, click at focus */
+.panel form .mb-3 button,
+.panel form .mb-3 button:hover,
+.panel form .mb-3 button:focus,
+.panel form .mb-3 button:active,
+.panel form .mb-3 button:focus-visible {
+  background:transparent !important; border:0 !important; outline:0 !important; box-shadow:none !important;
+  color:#7A1313 !important; -webkit-tap-highlight-color:transparent; }
+.panel form .mb-3 button:focus-visible { color:#C58A1C !important; }  /* para sa gumagamit ng keyboard */
+.panel form .form-control:focus { border-color:#E0A030; box-shadow:0 0 0 .2rem rgba(224,160,48,.25); }
+
+/* Tabs: kapareho ng My Applications ng student (linya lang, walang box) */
+.account-tabs { gap:1.5rem; border-bottom:1px solid #E0D9C9 !important; }
+.account-tabs .nav-link,
+.account-tabs .nav-link:hover,
+.account-tabs .nav-link:focus,
+.account-tabs .nav-link.active { background:transparent !important; border:0 !important; border-bottom:3px solid transparent !important;
+  border-radius:0 !important; box-shadow:none !important; outline:0; margin-bottom:-1px; padding:.5rem 0 !important; font-size:.9rem; color:#5B5547 !important; }
+.account-tabs .nav-link:hover { color:#6B1A1A !important; }
+.account-tabs .nav-link.active { font-weight:700; color:#6B1A1A !important; border-bottom-color:#E0A030 !important; }
+.account-tabs .nav-link:focus-visible { outline:2px solid #E0A030; outline-offset:3px; }
+</style>
 <h1 class="h3 page-title mb-3">Account</h1>
 
 <?php if ($forced): ?>
@@ -132,21 +155,21 @@ require __DIR__ . '/../../includes/layout/header.php';
 
 <?php if ($tab === 'me'): ?>
 <div class="row g-4">
-    <div class="col-lg-5">
+    <div class="col-lg-7">
         <div class="panel">
             <h2 class="h5 mb-3">Profile</h2>
             <dl class="info-list info-list-wide mb-0"><dt>Name</dt><dd><?= e($me['full_name']) ?></dd><dt>Username</dt><dd><?= e($me['username']) ?></dd></dl>
         </div>
     </div>
-    <div class="col-lg-7">
+    <div class="col-lg-5">
         <div class="panel">
             <h2 class="h5 mb-3">Change Password</h2>
             <form method="post">
                 <?= csrf_field() ?><input type="hidden" name="action" value="change_password">
                 <div class="mb-3"><label class="form-label" for="current">Current Password</label><input class="form-control" type="password" id="current" name="current" required autocomplete="current-password"></div>
-                <div class="mb-3"><label class="form-label" for="new">New Password</label><input class="form-control" type="password" id="new" name="new" required autocomplete="new-password"><div class="form-text">At least 8 characters, one uppercase letter and two numbers.</div></div>
-                <div class="mb-3"><label class="form-label" for="new2">Confirm New Password</label><input class="form-control" type="password" id="new2" name="new2" required autocomplete="new-password"></div>
-                <button class="btn btn-pup">Update Password</button>
+                <div class="mb-3"><label class="form-label" for="new">New Password</label><input class="form-control" type="password" id="new" name="new" required autocomplete="new-password"><div class="form-text">At least 8 characters, one uppercase letter and two numbers.</div><div class="small mt-1" id="newMsg" aria-live="polite"></div></div>
+                <div class="mb-3"><label class="form-label" for="new2">Confirm New Password</label><input class="form-control" type="password" id="new2" name="new2" required autocomplete="new-password"><div class="small mt-1" id="matchMsg" aria-live="polite"></div></div>
+                <button class="btn btn-sm btn-outline-pup px-3" id="updateBtn">Update Password</button>
             </form>
         </div>
     </div>
@@ -228,4 +251,39 @@ require __DIR__ . '/../../includes/layout/header.php';
 </div></div>
 <p class="small text-muted mt-2">Showing up to 50 most recent matches.</p>
 <?php endif; ?>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var cur = document.getElementById('current');
+    var pw = document.getElementById('new');
+    var pw2 = document.getElementById('new2');
+    var newMsg = document.getElementById('newMsg');
+    var matchMsg = document.getElementById('matchMsg');
+    var btn = document.getElementById('updateBtn');
+
+    if (!pw || !pw2) return;   // nasa My Account tab lang ito
+
+    function show(el, text, ok) {
+        el.textContent = text;
+        el.style.color = ok ? '#256B3E' : '#9E1F1A';
+    }
+    function check() {
+        var v = pw.value;
+        var strong = v.length >= 8 && /[A-Z]/.test(v) && (v.match(/[0-9]/g) || []).length >= 2;
+        var different = v !== cur.value;
+        var same = v === pw2.value;
+
+        if (!v) { newMsg.textContent = ''; }
+        else if (!strong) { show(newMsg, 'Password does not meet the requirements yet.', false); }
+        else if (!different) { show(newMsg, 'New password must be different from your current password.', false); }
+        else { show(newMsg, 'Password meets the requirements.', true); }
+
+        if (!pw2.value) { matchMsg.textContent = ''; }
+        else { show(matchMsg, same ? 'Passwords match.' : 'Passwords do not match.', same); }
+
+        btn.disabled = !(cur.value && strong && different && same);
+    }
+    [cur, pw, pw2].forEach(function (el) { el.addEventListener('input', check); });
+    check();
+});
+</script>
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

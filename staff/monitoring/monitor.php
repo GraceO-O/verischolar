@@ -41,44 +41,55 @@ $area = 'staff';
 $nav  = 'monitor';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <div>
-        <h1 class="h3 page-title mb-1"><?= $selected ? e($selected['heading']) : 'Monitor' ?></h1>
-        <p class="text-muted mb-0">Select a <?= $selected ? 'municipality' : 'scholarship' ?> to see its applicants.</p>
-    </div>
-    <a class="btn btn-outline-pup" href="<?= url('staff/monitoring/db_monitor.php') ?>"><i class="bi bi-database-check"></i> DB &amp; Trigger Monitor</a>
-</div>
-
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap');
+.vs-title { margin:0; padding:0 0 .75rem; font-family:"Playfair Display", Georgia, serif !important; font-size:2rem; font-weight:700; line-height:1.25; color:#5c1414; border:0; border-bottom:1px solid #ddd8cf; }
+.back-btn { display:inline-flex; align-items:center; gap:.4rem; min-height:34px; padding:.3rem .8rem; background:#fff;
+  border:1px solid #7A1313; border-radius:8px; color:#7A1313; font-weight:600; font-size:.82rem; text-decoration:none; }
+.back-btn:hover, .back-btn:focus-visible { background:#7A1313; color:#fff; }
+.mon-list { background:#fff; border:1px solid #E6E0D3; border-radius:12px; overflow:hidden; box-shadow:0 6px 20px rgba(74,20,20,.06); }
+.mon-row { display:grid; grid-template-columns:minmax(0,1fr) auto 24px; gap:1.25rem; align-items:center; padding:1.05rem 1.5rem; text-decoration:none; color:inherit; border-left:4px solid transparent; }
+.mon-row + .mon-row { border-top:1px solid #EFEADD; }
+.mon-row:hover, .mon-row:focus-visible { background:#FBF8F1; border-left-color:#E0A030; color:inherit; }
+.mon-title { display:block; font-family:"Inter","Segoe UI",Arial,sans-serif; font-weight:600; font-size:1.02rem; color:#6B1A1A; }
+.mon-meta { display:block; margin-top:.15rem; font-size:.8rem; color:#77715F; }
+.mon-badges { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.4rem; }
+.badge.vs-review  { background:#FBE9E7; color:#7A1313; border:1px solid #EFC7C1; }
+.badge.vs-waiting { background:#FBF0D2; color:#8A5A00; border:1px solid #EBD59A; }
+.mon-go { color:#B9B29F; text-align:right; }
+.mon-row:hover .mon-go { color:#7A1313; }
+.pagination .page-link { color:#7A1313; }
+.pagination .page-link:hover { color:#5E0E0E; background:#F3EFE6; }
+.pagination .page-item.active .page-link { background:#7A1313; border-color:#7A1313; color:#fff; }
+.pagination .page-link:focus { box-shadow:0 0 0 .2rem rgba(224,160,48,.35); }
+@media (max-width:575.98px) { .mon-row { grid-template-columns:1fr; gap:.4rem; padding:.9rem 1rem; } .mon-badges { justify-content:flex-start; } .mon-go { display:none; } }
+</style>
 <?php if ($selected): ?>
-    <a class="btn btn-sm btn-outline-secondary mb-3" href="<?= url('staff/monitoring/monitor.php') ?>"><i class="bi bi-arrow-left"></i> Back</a>
+    <a class="back-btn mb-3" href="<?= url('staff/monitoring/monitor.php') ?>"><i class="bi bi-arrow-left"></i> Back to Monitor</a>
 <?php endif; ?>
+
+<h1 class="vs-title mb-2"><?= $selected ? e($selected['heading']) : 'Monitor' ?></h1>
+<p class="text-muted mb-3">Select a <?= $selected ? 'municipality' : 'scholarship' ?> to see its applicants.</p>
 
 <?php if (!$rows): ?>
     <div class="panel text-center text-muted py-5">No scholarships yet.</div>
 <?php else: ?>
-<div class="row g-4">
+<div class="mon-list">
     <?php foreach ($rows as $s):
         $isProgram = isset($s['towns']);
         $href = $isProgram ? url('staff/monitoring/monitor.php?program=' . urlencode($s['heading'])) : url('staff/applicants/applicants.php?id=' . (int)$s['id']);
     ?>
-    <div class="col-md-6 col-lg-4">
-        <a class="card monitor-card text-decoration-none h-100" href="<?= e($href) ?>">
-            <div class="card-body">
-                <h2 class="card-title h5"><?= e($s['heading']) ?></h2>
-                <div class="d-flex gap-4 my-3">
-                    <div><div class="num"><?= (int)$s['slots'] ?></div><div class="small text-muted">Total Available Slots</div></div>
-                    <div><div class="num"><?= (int)$s['total_apps'] ?></div><div class="small text-muted">Submitted Applications</div></div>
-                </div>
-                <?php if ($s['to_review'] || $s['waiting']): ?>
-                <div class="small">
-                    <?php if ($s['to_review']): ?><span class="badge bg-info text-dark"><?= (int)$s['to_review'] ?> to review</span><?php endif; ?>
-                    <?php if ($s['waiting']): ?><span class="badge bg-warning text-dark"><?= (int)$s['waiting'] ?> waiting on student</span><?php endif; ?>
-                </div>
-                <?php endif; ?>
-            </div>
-            <div class="card-footer bg-transparent small fw-semibold text-maroon"><?= $isProgram ? 'View municipalities' : 'View applicants' ?> <i class="bi bi-arrow-right-short"></i></div>
-        </a>
-    </div>
+    <a class="mon-row" href="<?= e($href) ?>">
+        <span>
+            <span class="mon-title"><?= e($s['heading']) ?></span>
+            <span class="mon-meta">Total Available Slots: <?= (int)$s['slots'] ?> · Submitted Applications: <?= (int)$s['total_apps'] ?></span>
+        </span>
+        <span class="mon-badges">
+            <?php if ($s['to_review']): ?><span class="badge vs-review"><?= (int)$s['to_review'] ?> to review</span><?php endif; ?>
+            <?php if ($s['waiting']): ?><span class="badge vs-waiting"><?= (int)$s['waiting'] ?> waiting on student</span><?php endif; ?>
+        </span>
+        <span class="mon-go"><i class="bi bi-chevron-right"></i></span>
+    </a>
     <?php endforeach; ?>
 </div>
 <?php if ($pages > 1): ?>

@@ -22,9 +22,32 @@ $extraScripts = '<script>window.VS = '
 $mode = 'student';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
-<div class="hero-strip">
-    <h1 class="h3 fw-bold mb-1">Available Scholarships</h1>
-    <p class="mb-0 opacity-75">Choose a scholarship, review the requirements, and submit your documents online.</p>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap');
+.vs-heading {
+    margin-bottom: 2rem;
+    padding: 1rem 0 1.75rem;
+    border-bottom: 1px solid #ddd8cf;
+}
+.vs-heading h1 {
+    margin: 0 0 .5rem;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.15;
+    color: #5c1414;
+}
+.vs-heading p {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #5f5a55;
+}
+</style>
+
+<div class="vs-heading">
+    <h1>Available Scholarships</h1>
+    <p>Choose a scholarship, review the requirements, and submit your documents online.</p>
 </div>
 <?php require __DIR__ . '/../../includes/scholarships/grid.php'; ?>
 <?php require __DIR__ . '/../../includes/layout/about_help.php'; ?>

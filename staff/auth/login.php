@@ -23,6 +23,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['csrf']);
             $_SESSION['staff_id']   = (int)$u['id'];
             $_SESSION['staff_name'] = $u['full_name'];
+            $_SESSION['staff_role'] = $u['role'] ?? 'staff';
+            db_sync_role();
             redirect('staff/scholarships/home.php');
         }
         record_failed_login('staff', $username);

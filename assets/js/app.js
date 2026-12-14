@@ -27,7 +27,7 @@
                 ev.preventDefault();
                 var token = document.querySelector('meta[name="csrf-token"]');
                 var data = new FormData(clearForm);
-                fetch(clearForm.action, {
+                fetch(clearForm.getAttribute('action'), {
                     method: 'POST', credentials: 'same-origin',
                     headers: token ? { 'X-CSRF-Token': token.content } : {},
                     body: data

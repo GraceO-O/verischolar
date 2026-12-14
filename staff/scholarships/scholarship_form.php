@@ -200,7 +200,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([$sid, ...array_values($drop)]);
             }
 
-            // Keep existing application document rows synchronized with active requirement edits.
+            // Keep non-forwarded application document rows synchronized with active requirement edits.
+            // Forwarded applications are immutable: their submitted document snapshot must remain unchanged.
             foreach ($reqRows as $editedReq) {
                 $reqId = (int)($editedReq['id'] ?? 0);
                 if ($reqId < 1) { continue; }
@@ -208,10 +209,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($origReqs as $oldReq) { if ((int)$oldReq['id'] === $reqId) { $prior = $oldReq; break; } }
                 if (!$prior) { continue; }
                 $formatChanged = (string)$prior['file_type'] !== (string)$editedReq['file_type'];
-                $docUpdate = $pdo->prepare("UPDATE application_documents SET requirement_name=?, file_type=?, status=CASE WHEN ? THEN 'Needs Correction' ELSE status END, staff_comment=CASE WHEN ? THEN 'The accepted file format for this requirement was updated by OSAS. Please upload a file in the new format.' ELSE staff_comment END WHERE requirement_id=?");
-                $docUpdate->execute([$editedReq['name'], $editedReq['file_type'], $formatChanged, $formatChanged, $reqId]);
                 if ($formatChanged) {
-                    $pdo->prepare("UPDATE applications SET status='Under Review', resubmission_requested_at=CURRENT_TIMESTAMP, resubmission_completed_at=NULL WHERE id IN (SELECT application_id FROM application_documents WHERE requirement_id=? AND status='Needs Correction')")->execute([$reqId]);
+                    $docUpdate = $pdo->prepare("UPDATE application_documents d
+                        SET requirement_name = ?, file_type = ?, status = 'Needs Correction',
+                            staff_comment = 'The accepted file format for this requirement was updated by OSAS. Please upload a file in the new format.'
+                        FROM applications a
+                        WHERE a.id = d.application_id
+                          AND a.status IS DISTINCT FROM 'Forwarded to Providers'
+                          AND d.requirement_id = ?");
+                    $docUpdate->execute([$editedReq['name'], $editedReq['file_type'], $reqId]);
+
+                    $pdo->prepare("UPDATE applications a
+                        SET status = 'Under Review', resubmission_requested_at = CURRENT_TIMESTAMP, resubmission_completed_at = NULL
+                        WHERE a.status IS DISTINCT FROM 'Forwarded to Providers'
+                          AND EXISTS (
+                              SELECT 1 FROM application_documents d
+                              WHERE d.application_id = a.id
+                                AND d.requirement_id = ?
+                                AND d.status = 'Needs Correction'
+                          )")->execute([$reqId]);
+                } else {
+                    $docUpdate = $pdo->prepare("UPDATE application_documents d
+                        SET requirement_name = ?, file_type = ?
+                        FROM applications a
+                        WHERE a.id = d.application_id
+                          AND a.status IS DISTINCT FROM 'Forwarded to Providers'
+                          AND d.requirement_id = ?");
+                    $docUpdate->execute([$editedReq['name'], $editedReq['file_type'], $reqId]);
                 }
             }
 
@@ -219,7 +243,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // They appear in the student's existing resubmission panel and require an upload.
             $applicantsToNotify = [];
             if ($isEdit && $newRequirementRows) {
-                $apps = $pdo->prepare('SELECT id, student_id FROM applications WHERE scholarship_id = ? ORDER BY id');
+                // New requirements are requested only from applications that have not
+                // already been forwarded to Providers. Forwarded applications stay locked.
+                $apps = $pdo->prepare("SELECT id, student_id FROM applications WHERE scholarship_id = ? AND status <> 'Forwarded to Providers' ORDER BY id");
                 $apps->execute([$sid]);
                 $addDoc = $pdo->prepare("
                     INSERT INTO application_documents
@@ -325,6 +351,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('success', $msg);
             redirect('staff/scholarships/home.php');
         } catch (PDOException $ex) {
+            error_log('VeriScholar scholarship save failed: ' . $ex->getMessage());
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
             if ($newCover !== null) { @unlink(__DIR__ . '/../../' . $newCover); }
             $errors[] = 'Could not save the scholarship. Please try again.';

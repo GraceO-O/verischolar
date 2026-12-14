@@ -56,7 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([$docId, $versionNo, $new['original'], $new['stored'], $new['mime'], $new['size']]);
             $pdo->prepare("UPDATE application_documents SET status = 'Submitted', staff_comment = NULL, reviewed_at = NULL WHERE id = ?")
                 ->execute([$docId]);
-            $pending = $pdo->prepare("SELECT COUNT(*) FROM application_documents WHERE application_id=? AND status='Needs Correction'");
+            $pending = $pdo->prepare(
+                "SELECT COUNT(*)
+                 FROM application_documents d
+                 JOIN scholarship_requirements sr ON sr.id = d.requirement_id AND sr.is_active = 1
+                 WHERE d.application_id = ? AND d.status = 'Needs Correction'"
+            );
             $pending->execute([$appId]);
             if ((int)$pending->fetchColumn() === 0) {
                 $pdo->prepare("UPDATE applications SET status='Under Review', resubmission_completed_at=CURRENT_TIMESTAMP WHERE id=?")->execute([$appId]);
@@ -107,12 +112,64 @@ $area = 'student';
 $nav  = 'applications';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="<?= url('student/applications/my_applications.php') ?>">My Applications</a></li>
-        <li class="breadcrumb-item active">Details</li>
-    </ol>
-</nav>
+<style>
+/* Kulay lang. Green = tapos, Gold = sinusuri, Red = may aayusin, Maroon = action, Beige = neutral */
+
+/* Status badges */
+.vs-status[data-status="Submitted"] > * { background:#ECE7DA !important; color:#5B5547 !important; border:1px solid #D8D1BF !important; }
+.vs-status[data-status="Under Review"] > * { background:#FBF0D2 !important; color:#8A5A00 !important; border:1px solid #EBD59A !important; }
+.vs-status[data-status="Requirements Verified"] > *,
+.vs-status[data-status="Verified"] > * { background:#E3F1E7 !important; color:#256B3E !important; border:1px solid #B9DCC5 !important; }
+.vs-status[data-status="Forwarded to Providers"] > * { background:#EEF5EF !important; color:#2F6B47 !important; border:1px solid #CFE3D5 !important; font-weight:600; }
+.vs-status[data-status="Needs Correction"] > * { background:#FBE4E1 !important; color:#9E1F1A !important; border:1px solid #F1B8B2 !important; }
+
+/* Progress tracker */
+.tracker li .dot { background:#ECE7DA !important; color:#5B5547 !important; border-color:#D8D1BF !important; }
+.tracker li .lbl { color:#5B5547 !important; }
+.tracker li.done .dot { background:#256B3E !important; color:#fff !important; border-color:#256B3E !important; }
+.tracker li.done .lbl { color:#256B3E !important; }
+.tracker li.done::before, .tracker li.done::after { background-color:#256B3E !important; }
+.tracker li.current .dot { background:#E0A030 !important; color:#3D2800 !important; border-color:#E0A030 !important; box-shadow:0 0 0 4px #FBF0D2 !important; }
+.tracker li.current .lbl { color:#8A5A00 !important; }
+.tracker li.current.warn .dot { background:#9E1F1A !important; color:#fff !important; border-color:#9E1F1A !important; box-shadow:0 0 0 4px #FBE4E1 !important; }
+.tracker li.current.warn .lbl { color:#9E1F1A !important; }
+
+/* Paalala sa itaas */
+.alert.alert-warning { background:#FDF0EE; color:#9E1F1A; border-color:#F1B8B2; }
+.alert.alert-light { background:#F3EFE6; color:#5B5547; border-color:#D8D1BF !important; }
+
+/* Mga kailangang ayusin */
+.doc-row.needs-fix { background:#FDF0EE !important; border-left:4px solid #C0392B !important; }
+.correction-note { background:#FBE4E1 !important; color:#9E1F1A !important; border-color:#F1B8B2 !important; }
+.panel.border-danger-subtle { border-color:#F1B8B2 !important; }
+.panel .text-danger { color:#9E1F1A !important; }
+
+/* Buttons at links */
+.btn.vs-resubmit { background:#7A1313; border-color:#7A1313; color:#fff; }
+.btn.vs-resubmit:hover, .btn.vs-resubmit:focus-visible, .btn.vs-resubmit:active { background:#5E0E0E; border-color:#5E0E0E; color:#fff; }
+.back-btn { display:inline-flex; align-items:center; gap:.5rem; min-height:40px; padding:.45rem 1rem; background:#fff;
+  border:1px solid #7A1313; border-radius:8px; color:#7A1313; font-weight:600; font-size:.92rem; text-decoration:none; }
+.back-btn:hover, .back-btn:focus-visible { background:#7A1313; color:#fff; }
+.upload-input-inline:focus { border-color:#E0A030; box-shadow:0 0 0 .2rem rgba(224,160,48,.25); }
+
+/* Submitted Documents */
+.docs-panel { padding:0 !important; overflow:hidden; }
+.docs-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 1.5rem;
+  background:#F6EEE4; border-bottom:2px solid #C9A24B; }
+.docs-head h2 { margin:0; padding:0; border:0; color:#5C1414; }
+.docs-count { font-size:.85rem; font-weight:600; color:#7A1313; white-space:nowrap; }
+.docs-list { padding:0 1.5rem .5rem; }
+.docs-panel .doc-row { background:transparent; border:0; border-bottom:1px solid #EEE8DC; border-radius:0; padding:1.1rem 0; }
+.docs-panel .doc-row:last-child { border-bottom:0; }
+.docs-panel .doc-row.needs-fix { border-left:0 !important; margin:0 -1.5rem; padding:1.1rem 1.5rem; }
+.docs-panel .req-label::before, .docs-panel .req-label::after { content:none !important; }
+.doc-icon { flex:0 0 44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:10px;
+  background:#F5E6E4; color:#7A1313; font-size:1.35rem; }
+.doc-info { min-width:0; overflow-wrap:anywhere; }
+.docs-panel .btn-view { border:1px solid #7A1313; color:#7A1313; background:#fff; font-weight:600; }
+.docs-panel .btn-view:hover, .docs-panel .btn-view:focus-visible { background:#7A1313; color:#fff; }
+</style>
+<a class="back-btn mb-3" href="<?= url('student/applications/my_applications.php') ?>"><i class="bi bi-arrow-left"></i> Back to My Applications</a>
 
 <div class="panel mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
@@ -120,7 +177,7 @@ require __DIR__ . '/../../includes/layout/header.php';
             <h1 class="h4 page-title mb-1"><?= e($app['title']) ?></h1>
             <?php if ($p = optional_text($app['provider'])): ?><div class="text-muted"><?= e($p) ?></div><?php endif; ?>
         </div>
-        <div class="fs-5"><?= status_badge($app['status']) ?></div>
+        <div class="fs-6"><span class="vs-status" data-status="<?= e($app['status']) ?>"><?= status_badge($app['status']) ?></span></div>
     </div>
 
     <ol class="tracker my-4">
@@ -147,24 +204,34 @@ require __DIR__ . '/../../includes/layout/header.php';
 
 <div class="row g-4">
     <div class="col-lg-8">
-        <div class="panel">
-            <h2 class="h5 page-title mb-3">Submitted Documents</h2>
-            <div class="d-grid gap-3">
+        <div class="panel docs-panel">
+            <div class="docs-head">
+                <h2 class="h5 page-title">Submitted Documents</h2>
+                <span class="docs-count"><?= count(array_keys(array_column($docs, 'status'), 'Verified', true)) ?> of <?= count($docs) ?> verified</span>
+            </div>
+            <div class="docs-list">
             <?php foreach ($docs as $d): $ft = FILE_TYPES[$d['file_type']]; ?>
+                <?php
+                    $ext  = strtolower(pathinfo((string)($d['original_name'] ?? ''), PATHINFO_EXTENSION));
+                    $icon = $ext === 'pdf' ? 'bi-file-earmark-pdf' : (in_array($ext, ['jpg', 'jpeg', 'png'], true) ? 'bi-file-earmark-image' : 'bi-file-earmark-text');
+                ?>
                 <div class="doc-row <?= $d['status'] === 'Needs Correction' ? 'needs-fix' : '' ?>">
                     <div class="d-flex flex-wrap justify-content-between gap-2">
-                        <div>
-                            <div class="fw-semibold req-label"><?= e($d['requirement_name']) ?></div>
-                            <small class="text-muted">
-                                <i class="bi bi-paperclip"></i> <?= e($d['original_name'] ?? '—') ?>
-                                <?php if ($d['uploaded_at']): ?> · uploaded <?= fmt_date($d['uploaded_at'], 'M d, Y') ?><?php endif; ?>
-                                <?php if ((int)$d['version_no'] > 1): ?> · version <?= (int)$d['version_no'] ?><?php endif; ?>
-                            </small>
+                        <div class="d-flex align-items-center gap-3 doc-info">
+                            <span class="doc-icon"><i class="bi <?= $icon ?>"></i></span>
+                            <div class="doc-info">
+                                <div class="fw-semibold req-label"><?= e($d['requirement_name']) ?></div>
+                                <small class="text-muted">
+                                    <?= e($d['original_name'] ?? '—') ?>
+                                    <?php if ($d['uploaded_at']): ?> · uploaded <?= fmt_date($d['uploaded_at'], 'M d, Y') ?><?php endif; ?>
+                                    <?php if ((int)$d['version_no'] > 1): ?> · version <?= (int)$d['version_no'] ?><?php endif; ?>
+                                </small>
+                            </div>
                         </div>
                         <div class="text-end">
-                            <?= status_badge($d['status']) ?>
+                            <span class="vs-status" data-status="<?= e($d['status']) ?>"><?= status_badge($d['status']) ?></span>
                             <?php if ($d['file_id']): ?>
-                                <a class="btn btn-sm btn-outline-secondary ms-2" target="_blank" href="<?= url('download.php?id=' . (int)$d['file_id']) ?>">View</a>
+                                <a class="btn btn-sm btn-view ms-2" target="_blank" href="<?= url('download.php?id=' . (int)$d['file_id']) ?>">View</a>
                             <?php endif; ?>
                         </div>
                     </div>
@@ -200,7 +267,7 @@ require __DIR__ . '/../../includes/layout/header.php';
                             <div class="form-text">Accepted format: <?= e($ft['label']) ?></div>
                             <div class="file-error small text-danger d-none"></div>
                         </div>
-                        <div class="col-md-4"><button class="btn btn-sm btn-danger w-100"><i class="bi bi-upload"></i> Resubmit</button></div>
+                        <div class="col-md-4"><button class="btn btn-sm btn-danger vs-resubmit w-100"><i class="bi bi-upload"></i> Resubmit</button></div>
                     </form>
                 </div>
                 <?php endforeach; ?>

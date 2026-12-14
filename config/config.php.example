@@ -4,11 +4,11 @@ declare(strict_types=1);
 /* ---------- Application ---------- */
 const APP_NAME = 'VeriScholar';
 
-/* ---------- Database (edit to match your PostgreSQL setup) ---------- */
+/* ---------- Database (non-superuser role from sql/roles.sql) ---------- */
 const DB_HOST = '127.0.0.1';
 const DB_NAME = 'verischolar';
-const DB_USER = 'postgres';       // <-- change this
-const DB_PASS = '';               // <-- change this
+const DB_USER = 'verischolar_admin';
+const DB_PASS = 'ChangeMe_Admin_2026!';
 const DB_PORT = '5432';
 
 /* ---------- Uploads ---------- */

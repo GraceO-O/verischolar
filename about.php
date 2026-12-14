@@ -6,13 +6,14 @@ $nav = '';
 /* ?embed=1 returns only the page content (no header/footer) so index.php can show it inside a modal. */
 $embed = isset($_GET['embed']);
 
-/* Development Team: name and program of each member. Photos go in images/team/member-1.jpg ... member-5.jpg (same 4:5 shape). */
+/* Development Team: name, position, and photo file name (without extension).
+   Photos go in images/team/ (e.g. images/team/eula.jpg). Accepted: jpg, jpeg, png, webp. Best shape: 4:5. */
 $team = [
-    ['name' => 'Pauline May L. Cuevas',    'role' => 'BSIT'],
-    ['name' => 'Grace A. Gutierrez',       'role' => 'BSIT'],
-    ['name' => 'Lance Jerich M. Macaspac', 'role' => 'BSIT'],
-    ['name' => 'Eula Mae R. Malijan',      'role' => 'BSIT'],
-    ['name' => 'Shyra Mae M. Rubianes',    'role' => 'BSIT'],
+    ['name' => 'Pauline May L. Cuevas',    'position' => 'Documentation & QA',   'photo' => 'pau'],
+    ['name' => 'Grace A. Gutierrez',       'position' => 'Lead Developer',       'photo' => 'grace'],
+    ['name' => 'Lance Jerich M. Macaspac', 'position' => 'Database Administrator', 'photo' => 'jerich'],
+    ['name' => 'Eula Mae R. Malijan',      'position' => 'Backend Developer',    'photo' => 'eula'],
+    ['name' => 'Shyra Mae M. Rubianes',    'position' => 'Frontend Developer',   'photo' => 'shy'],
 ];
 
 /* Application process: shown as a four-step flow. */
@@ -79,13 +80,14 @@ body.area-public .about-wrap { padding: 1.5rem 1rem 0; }
 .about-row h3 { font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: 1.2rem; line-height: 1.5; color: var(--ab-wine-deep); margin: .6rem 0 0; }
 .about-row p { margin: 0; font-size: 1rem; line-height: 1.8; color: var(--ab-text); }
 
-/* Team: five equal columns, names get a fixed two-line slot so every role sits on the same line */
+/* Team: five equal columns. Name gets a fixed two-line slot (centered) so every position sits on the same line */
 .team-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.5rem 1.1rem; }
 .team-member { margin: 0; text-align: center; min-width: 0; }
 .team-photo { position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; background: #efe9df; border: 1px solid var(--ab-line); border-bottom: 3px solid var(--ab-wine); border-radius: 10px; display: grid; place-items: center; color: #bdb3a2; font-size: 3rem; }
 .team-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
-.team-name { font-family: var(--serif, Georgia, serif); font-size: .98rem; line-height: 1.3; height: 2.6em; color: var(--ab-wine-deep); margin: .85rem 0 .2rem; display: flex; align-items: flex-start; justify-content: center; text-wrap: balance; }
-.team-role { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ab-muted); margin: 0; }
+.team-member figcaption { padding: 0 .15rem; }
+.team-name { font-family: var(--serif, Georgia, serif); font-size: .95rem; line-height: 1.3; height: 2.6em; color: var(--ab-wine-deep); margin: .8rem 0 .3rem; display: flex; align-items: center; justify-content: center; text-wrap: balance; }
+.team-position { display: flex; align-items: flex-start; justify-content: center; min-height: 2.7em; margin: 0; padding-top: .45rem; border-top: 1px solid var(--ab-line); font-family: inherit; font-size: .74rem; font-weight: 700; line-height: 1.35; letter-spacing: .07em; text-transform: uppercase; color: var(--ab-wine); text-wrap: balance; }
 
 @media (max-width: 991.98px) {
     .team-grid { display: flex; flex-wrap: wrap; justify-content: center; }
@@ -129,7 +131,7 @@ body.area-public .about-wrap { padding: 1.5rem 1rem 0; }
 
     <section class="about-card" aria-labelledby="about-flow-title">
         <h2 id="about-flow-title">From application to forwarding</h2>
-        <p class="card-intro">An application in VeriScholar moves through these four statuses, and students can check the current status of their application at any time.</p>
+        <p class="card-intro">An application in VeriScholar moves through these four status, and students can check the current status of their application at any time.</p>
         <ol class="flow">
             <?php foreach ($steps as $i => $s): ?>
                 <li class="flow-step">
@@ -160,15 +162,25 @@ body.area-public .about-wrap { padding: 1.5rem 1rem 0; }
         <h2 id="about-team-title">Development Team</h2>
         <p class="card-intro">VeriScholar was developed as a capstone project by the following Bachelor of Science in Information Technology students of the Polytechnic University of the Philippines – Sto. Tomas Campus.</p>
         <div class="team-grid">
-            <?php foreach ($team as $i => $m): $n = $i + 1; ?>
+            <?php foreach ($team as $m):
+                $photo = '';
+                foreach (['jpg', 'jpeg', 'png', 'webp'] as $ext) {
+                    if (is_file(__DIR__ . '/images/team/' . $m['photo'] . '.' . $ext)) {
+                        $photo = 'images/team/' . $m['photo'] . '.' . $ext;
+                        break;
+                    }
+                }
+            ?>
                 <figure class="team-member">
                     <div class="team-photo">
                         <i class="bi bi-person-fill" aria-hidden="true"></i>
-                        <img src="<?= url('images/team/member-' . $n . '.jpg') ?>" alt="<?= e($m['name']) ?>" loading="lazy" onerror="this.remove()">
+                        <?php if ($photo): ?>
+                            <img src="<?= url($photo) ?>" alt="<?= e($m['name']) ?>" loading="lazy">
+                        <?php endif; ?>
                     </div>
                     <figcaption>
                         <div class="team-name"><?= e($m['name']) ?></div>
-                        <p class="team-role"><?= e($m['role']) ?></p>
+                        <p class="team-position"><?= e($m['position']) ?></p>
                     </figcaption>
                 </figure>
             <?php endforeach; ?>

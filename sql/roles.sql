@@ -31,7 +31,7 @@ GRANT SELECT ON providers, scholarships, scholarship_requirements TO verischolar
 GRANT SELECT, INSERT, UPDATE ON students, signup_otps, login_attempts, notifications, email_queue TO verischolar_student;
 GRANT SELECT, INSERT, UPDATE ON applications, application_documents, document_files TO verischolar_student;
 GRANT SELECT, INSERT ON activity_log TO verischolar_student;
-GRANT DELETE ON signup_otps, login_attempts TO verischolar_student;
+GRANT DELETE ON signup_otps, login_attempts, notifications TO verischolar_student;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO verischolar_student;
 
 REVOKE ALL ON staff FROM verischolar_student;
@@ -44,6 +44,7 @@ GRANT EXECUTE ON PROCEDURE sp_create_application(INT, INT, VARCHAR, VARCHAR, DAT
 GRANT SELECT, INSERT, UPDATE, DELETE ON providers, scholarships, scholarship_requirements TO verischolar_staff;
 GRANT SELECT, UPDATE ON students, staff, applications, application_documents TO verischolar_staff;
 GRANT SELECT ON document_files TO verischolar_staff;
+GRANT SELECT, INSERT, UPDATE ON provider_submissions, provider_submission_items TO verischolar_staff;
 GRANT SELECT, INSERT ON activity_log, notifications, email_queue TO verischolar_staff;
 GRANT SELECT, INSERT, DELETE ON login_attempts TO verischolar_staff;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO verischolar_staff;
@@ -59,5 +60,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO verischol
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO verischolar_admin;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO verischolar_admin;
 GRANT EXECUTE ON ALL PROCEDURES IN SCHEMA public TO verischolar_admin;
+
+-- Allow verischolar_admin (and postgres) to switch into student/staff roles via SET ROLE
+GRANT verischolar_student, verischolar_staff TO verischolar_admin;
 
 COMMIT;

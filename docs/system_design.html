@@ -2,12 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>IV. Proposed System Design — VeriScholar</title>
+<title>IV. Proposed System Design (Backend) — VeriScholar</title>
 <style>
-  @page {
-    size: A4;
-    margin: 1in;
-  }
+  @page { size: A4; margin: 1in; }
   body {
     font-family: Arial, Helvetica, sans-serif;
     font-size: 11pt;
@@ -29,28 +26,13 @@
   h3 { font-size: 11.5pt; margin: 14pt 0 6pt; }
   p, li { margin: 0 0 8pt; }
   .diagram-box {
-    margin: 10pt 0 16pt;
-    padding: 8pt;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    text-align: center;
-    background: #fff;
+    margin: 10pt 0 16pt; padding: 8pt; border: 1px solid #ddd;
+    border-radius: 4px; text-align: center; background: #fff;
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 10pt 0 14pt;
-    font-size: 9.5pt;
-    line-height: 1.35;
-  }
-  th, td {
-    border: 1px solid #888;
-    padding: 5pt 6pt;
-    text-align: left;
-    vertical-align: top;
-  }
+  table { width: 100%; border-collapse: collapse; margin: 10pt 0 14pt; font-size: 9pt; line-height: 1.35; }
+  th, td { border: 1px solid #888; padding: 5pt 6pt; text-align: left; vertical-align: top; }
   th { background: #f3eeee; font-weight: bold; }
-  code { font-family: Consolas, monospace; font-size: 9pt; background: #f4f4f4; padding: 1pt 3pt; }
+  code { font-family: Consolas, monospace; font-size: 8.5pt; background: #f4f4f4; padding: 1pt 3pt; }
   .print-bar {
     background: #7a1f1f; color: #fff; padding: 10px 16px; margin-bottom: 18px;
     border-radius: 6px; display: flex; justify-content: space-between; align-items: center;
@@ -68,155 +50,17 @@
 <body>
 
 <div class="print-bar no-print">
-  <span><strong>VeriScholar — Section IV: Proposed System Design</strong> (A4 · 1" Margins · Arial 11pt · 1.5 Spacing)</span>
+  <span><strong>VeriScholar — Section IV: Backend Design</strong> (A4 · 1" Margins · Arial 11pt · 1.5 Spacing)</span>
   <button onclick="window.print()">Print / Save as PDF</button>
 </div>
 
-<h1>IV. Proposed System Design</h1>
+<h1>IV. Proposed System Design — Backend</h1>
 <p><strong>Project:</strong> VeriScholar — Scholarship Application Document Submission and Monitoring System (PUP Sto. Tomas Campus – OSAS)</p>
 
-<h2>A. System &amp; Frontend Design</h2>
-
-<h3>System Flowchart</h3>
-<p>End-to-end navigation and decision flow across the Student Portal and OSAS Staff Portal:</p>
-<div class="diagram-box">
-<pre class="mermaid">
-flowchart TD
-    Start(["Start: index.php"]) --> Role{"Select Role"}
-    Role -->|Student| SHome["student/home.php (Browse Scholarships)"]
-    SHome --> SDetail["Open Scholarship Detail Modal"]
-    SDetail --> SAuthCheck{"Logged In?"}
-    SAuthCheck -->|No| SAuth["student/auth.php (Login / Signup + OTP)"]
-    SAuth --> SApply
-    SAuthCheck -->|Yes| SApply["student/apply.php (Fill Info & Upload Docs)"]
-    SApply --> SSubmit["CALL sp_create_application() + Queue Email"]
-    SSubmit --> SMyApps["student/my_applications.php (Track Status)"]
-    SMyApps --> SAppView["student/application.php (Details & History)"]
-    SAppView --> SFix{"Doc Needs Correction?"}
-    SFix -->|Yes| SReupload["Upload New File Version (v2+)"]
-    SReupload --> SAppView
-    SFix -->|No| SEnd(["Wait for OSAS Review"])
-
-    Role -->|OSAS Staff| StLogin["staff/login.php"]
-    StLogin --> StPwdCheck{"Must Change Password?"}
-    StPwdCheck -->|Yes| StAccount["staff/account.php (Update Password)"]
-    StAccount --> StHome
-    StPwdCheck -->|No| StHome["staff/home.php (Stats & Scholarship Grid)"]
-    StHome --> StAction{"Staff Action"}
-    StAction -->|Add/Edit Scholarship| StForm["staff/scholarship_form.php (Cropper & Reqs)"]
-    StAction -->|Monitor Applicants| StMonitor["staff/monitor.php (Paginated Overview)"]
-    StMonitor --> StList["staff/applicants.php (Filter, Export CSV, Remind)"]
-    StList --> StView["staff/application_view.php (Preview & Review)"]
-    StView --> StReview["CALL sp_review_document() & sp_update_application_status()"]
-    StReview --> StEnd(["Updated & Student Notified"])
-    StAction -->|DB & Trigger Monitor| StDBMon["staff/db_monitor.php (Triggers, Logs, Node)"]
-</pre>
-</div>
-
-<div class="page-break"></div>
-<h2>B. Backend Design</h2>
-
-<h3>Entity Relationship Diagram (ERD)</h3>
-<p>Relational PostgreSQL database structure, primary/foreign keys, and cardinalities:</p>
+<h2>1. Entity Relationship Diagram (ERD)</h2>
 <div class="diagram-box">
 <pre class="mermaid">
 erDiagram
-    STUDENTS {
-        int id PK
-        varchar student_no UK
-        varchar full_name
-        varchar email UK
-        date birthday
-        varchar address
-        varchar program
-        varchar year_section
-        varchar password_hash
-        smallint must_change_password
-    }
-    STAFF {
-        int id PK
-        varchar username UK
-        varchar full_name
-        varchar role
-        varchar password_hash
-        smallint is_active
-        smallint must_change_password
-    }
-    PROVIDERS {
-        int id PK
-        varchar name UK
-        varchar cover_image
-        varchar banner_image
-    }
-    SCHOLARSHIPS {
-        int id PK
-        int provider_id FK
-        varchar title
-        int slots
-        date deadline
-        varchar applicant_type
-        varchar status
-        smallint reopened
-    }
-    SCHOLARSHIP_REQUIREMENTS {
-        int id PK
-        int scholarship_id FK
-        varchar name
-        varchar file_type
-        int sort_order
-        smallint is_active
-    }
-    APPLICATIONS {
-        int id PK
-        int student_id FK
-        int scholarship_id FK
-        varchar applicant_type
-        varchar status
-        varchar staff_message
-        timestamp submitted_at
-        timestamp updated_at
-    }
-    APPLICATION_DOCUMENTS {
-        int id PK
-        int application_id FK
-        int requirement_id FK
-        varchar status
-        varchar staff_comment
-        int reviewed_by FK
-    }
-    DOCUMENT_FILES {
-        int id PK
-        int document_id FK
-        int version_no
-        varchar original_name
-        varchar stored_name
-        bigint size_bytes
-        smallint is_current
-    }
-    ACTIVITY_LOG {
-        int id PK
-        int application_id FK
-        varchar actor_type
-        varchar action
-        text detail
-        timestamp created_at
-    }
-    NOTIFICATIONS {
-        int id PK
-        int student_id FK
-        int application_id FK
-        varchar type
-        text message
-        smallint is_read
-    }
-    EMAIL_QUEUE {
-        int id PK
-        varchar to_email
-        varchar subject
-        int attempts
-        timestamp sent_at
-    }
-
     PROVIDERS ||--o{ SCHOLARSHIPS : "has"
     SCHOLARSHIPS ||--o{ SCHOLARSHIP_REQUIREMENTS : "requires"
     STUDENTS ||--o{ APPLICATIONS : "submits"
@@ -228,87 +72,102 @@ erDiagram
     APPLICATIONS ||--o{ ACTIVITY_LOG : "logs"
     STUDENTS ||--o{ NOTIFICATIONS : "receives"
     APPLICATIONS ||--o{ NOTIFICATIONS : "triggers"
+    SCHOLARSHIPS ||--o{ PROVIDER_SUBMISSIONS : "batches"
+    PROVIDER_SUBMISSIONS ||--o{ PROVIDER_SUBMISSION_ITEMS : "contains"
+    APPLICATIONS ||--o{ PROVIDER_SUBMISSION_ITEMS : "forwarded_in"
 </pre>
 </div>
 
 <div class="page-break"></div>
-<h3>Database Schema (PostgreSQL 14+)</h3>
+<h2>2. Dataflow Diagram (DFD)</h2>
+<p><strong>Context Diagram (Level 0):</strong></p>
+<div class="diagram-box">
+<pre class="mermaid">
+flowchart LR
+    Student["Student"]
+    Staff["OSAS Staff / Admin"]
+    Mail["Gmail SMTP"]
+    System(("0.0 VeriScholar System"))
+
+    Student -->|"Registration, Privacy, OTP, Application & Docs"| System
+    System -->|"Scholarships, Status Updates & Notifications"| Student
+    Staff -->|"Scholarship Config, Reviews, Updates & Forwarding"| System
+    System -->|"Applicant Lists, Previews, XLSX & DB Monitor"| Staff
+    System -->|"OTP & Queued Notification Emails"| Mail
+</pre>
+</div>
+
+<p><strong>Level 1 Dataflow Diagram:</strong></p>
+<div class="diagram-box">
+<pre class="mermaid">
+flowchart TD
+    Student["Student"]
+    Staff["OSAS Staff"]
+    SMTP["Gmail SMTP"]
+
+    P1(("1.0 Auth, Privacy & OTP"))
+    P2(("2.0 Scholarship & Provider Mgmt"))
+    P3(("3.0 Application & File Upload"))
+    P4(("4.0 Review, Forwarding & XLSX"))
+    P5(("5.0 Notification & Email Queue"))
+
+    D1[("D1: students / staff / auth")]
+    D2[("D2: providers / scholarships")]
+    D3[("D3: applications / docs / submissions / logs")]
+    D4[("D4: uploads/ Storage")]
+    D5[("D5: notifications / email_queue")]
+
+    Student -->|Credentials, Privacy & OTP| P1
+    Staff -->|Staff Credentials| P1
+    P1 <--> D1
+    Staff -->|Create/Edit Scholarship & Sync Reqs| P2
+    P2 <--> D2
+    P2 -->|Available Scholarships| Student
+    Student -->|Form Data & Files| P3
+    P3 -->|Store Binary Files| D4
+    P3 -->|sp_create_application| D3
+    P3 -->|Trigger Event| P5
+    Staff -->|Review, Send Update & Forward| P4
+    P4 <--> D3
+    P4 -->|Read Preview via download.php| D4
+    P4 -->|Status / Resubmission Event| P5
+    P5 <--> D5
+    P5 -->|In-App Bell| Student
+    P5 -->|Queued SMTP| SMTP
+</pre>
+</div>
+
+<div class="page-break"></div>
+<h2>3. Database Schema (PostgreSQL)</h2>
 <table>
   <thead>
-    <tr>
-      <th>Table</th>
-      <th>Purpose</th>
-      <th>Key Columns &amp; Constraints</th>
-    </tr>
+    <tr><th>Table</th><th>Purpose</th><th>Key Columns &amp; Constraints</th></tr>
   </thead>
   <tbody>
-    <tr>
-      <td><code>students</code></td>
-      <td>Registered student accounts</td>
-      <td><code>id</code> (PK), <code>student_no</code> (UNIQUE, <code>LOWER()</code> index), <code>full_name</code>, <code>email</code> (UNIQUE, <code>LOWER()</code> index), <code>birthday</code>, <code>address</code>, <code>program</code>, <code>year_section</code>, <code>password_hash</code>, <code>must_change_password</code> (0|1), <code>created_at</code></td>
-    </tr>
-    <tr>
-      <td><code>staff</code></td>
-      <td>OSAS staff &amp; admin accounts</td>
-      <td><code>id</code> (PK), <code>username</code> (UNIQUE), <code>full_name</code>, <code>role</code> ('admin'|'staff'), <code>password_hash</code>, <code>is_active</code> (0|1), <code>must_change_password</code> (0|1), <code>created_at</code></td>
-    </tr>
-    <tr>
-      <td><code>providers</code></td>
-      <td>Scholarship provider categories</td>
-      <td><code>id</code> (PK), <code>name</code> (UNIQUE), <code>cover_image</code>, <code>banner_image</code>, <code>created_at</code></td>
-    </tr>
-    <tr>
-      <td><code>scholarships</code></td>
-      <td>Scholarship listings</td>
-      <td><code>id</code> (PK), <code>provider_id</code> (FK &rarr; <code>providers</code>), <code>title</code>, <code>provider</code>, <code>description</code>, <code>slots</code> (&ge;1), <code>deadline</code>, <code>applicant_type</code> ('New'|'Existing'|'Both'), <code>notes</code>, <code>cover_image</code>, <code>cover_pos</code>, <code>status</code> ('open'|'closed'), <code>reopened</code> (0|1)</td>
-    </tr>
-    <tr>
-      <td><code>scholarship_requirements</code></td>
-      <td>Required documents per scholarship</td>
-      <td><code>id</code> (PK), <code>scholarship_id</code> (FK &rarr; <code>scholarships</code>), <code>name</code>, <code>file_type</code> ('pdf'|'image'), <code>sort_order</code>, <code>is_active</code> (0|1)</td>
-    </tr>
-    <tr>
-      <td><code>applications</code></td>
-      <td>Student scholarship applications</td>
-      <td><code>id</code> (PK), <code>student_id</code> (FK), <code>scholarship_id</code> (FK), <code>UNIQUE(student_id, scholarship_id)</code>, <code>applicant_type</code>, snapshot fields (<code>full_name</code>, <code>birthday</code>, <code>address</code>, <code>program</code>, <code>year_section</code>), <code>status</code>, <code>staff_message</code>, <code>submitted_at</code>, <code>updated_at</code></td>
-    </tr>
-    <tr>
-      <td><code>application_documents</code></td>
-      <td>Submitted requirements per application</td>
-      <td><code>id</code> (PK), <code>application_id</code> (FK), <code>requirement_id</code> (FK), <code>requirement_name</code>, <code>file_type</code>, <code>status</code> ('Submitted'|'Verified'|'Needs Correction'), <code>staff_comment</code>, <code>reviewed_by</code> (FK &rarr; <code>staff</code>), <code>reviewed_at</code></td>
-    </tr>
-    <tr>
-      <td><code>document_files</code></td>
-      <td>Versioned uploaded files</td>
-      <td><code>id</code> (PK), <code>document_id</code> (FK), <code>version_no</code>, <code>original_name</code>, <code>stored_name</code>, <code>mime_type</code>, <code>size_bytes</code>, <code>is_current</code> (partial unique index <code>WHERE is_current = 1</code>), <code>uploaded_at</code></td>
-    </tr>
-    <tr>
-      <td><code>activity_log</code></td>
-      <td>Audit &amp; correction history</td>
-      <td><code>id</code> (PK), <code>application_id</code> (FK), <code>actor_type</code> ('student'|'staff'|'system'), <code>actor_id</code>, <code>action</code>, <code>detail</code> (TEXT), <code>created_at</code></td>
-    </tr>
-    <tr>
-      <td><code>notifications</code></td>
-      <td>In-app student notifications</td>
-      <td><code>id</code> (PK), <code>student_id</code> (FK), <code>application_id</code> (FK), <code>type</code>, <code>message</code> (TEXT), <code>is_read</code> (0|1), <code>created_at</code></td>
-    </tr>
-    <tr>
-      <td><code>email_queue</code></td>
-      <td>Async outbound email queue</td>
-      <td><code>id</code> (PK), <code>to_email</code>, <code>to_name</code>, <code>subject</code>, <code>body_html</code>, <code>body_text</code>, <code>attempts</code>, <code>last_error</code>, <code>sent_at</code>, <code>created_at</code></td>
-    </tr>
-    <tr>
-      <td><code>signup_otps</code></td>
-      <td>Pending email OTP verifications</td>
-      <td><code>id</code> (PK), <code>email</code>, <code>otp_hash</code>, <code>payload</code> (JSON), <code>attempts</code>, <code>expires_at</code>, <code>last_sent_at</code></td>
-    </tr>
-    <tr>
-      <td><code>login_attempts</code></td>
-      <td>Login rate-limiting log</td>
-      <td><code>id</code> (PK), <code>kind</code>, <code>identifier</code>, <code>ip</code>, <code>attempted_at</code></td>
-    </tr>
+    <tr><td><code>students</code></td><td>Registered student accounts</td><td><code>id</code> (PK), <code>student_no</code> (nullable UNIQUE), <code>full_name</code>, <code>email</code> (UNIQUE, <code>LOWER()</code> index), <code>birthday</code>, <code>address</code>, <code>program</code>, <code>year_section</code>, <code>password_hash</code>, <code>must_change_password</code>, <code>privacy_accepted_at</code>, <code>privacy_policy_version</code>, <code>has_existing_scholarship</code>, <code>existing_provider_name</code>, <code>existing_scholarship_title</code>, <code>existing_scholarship_start_year</code>, <code>existing_scholarship_end_year</code></td></tr>
+    <tr><td><code>staff</code></td><td>OSAS staff &amp; admin accounts</td><td><code>id</code> (PK), <code>username</code> (UNIQUE), <code>full_name</code>, <code>role</code> ('admin'|'staff'), <code>password_hash</code>, <code>is_active</code>, <code>must_change_password</code></td></tr>
+    <tr><td><code>providers</code></td><td>Scholarship provider categories</td><td><code>id</code> (PK), <code>name</code> (UNIQUE), <code>cover_image</code>, <code>banner_image</code>, <code>created_at</code></td></tr>
+    <tr><td><code>scholarships</code></td><td>Scholarship listings</td><td><code>id</code> (PK), <code>provider_id</code> (FK &rarr; <code>providers</code>), <code>title</code>, <code>provider</code>, <code>description</code>, <code>slots</code>, <code>deadline</code>, <code>applicant_type</code>, <code>notes</code>, <code>cover_image</code>, <code>cover_pos</code>, <code>status</code> ('open'|'closed'), <code>reopened</code></td></tr>
+    <tr><td><code>scholarship_requirements</code></td><td>Required documents per scholarship</td><td><code>id</code> (PK), <code>scholarship_id</code> (FK), <code>name</code>, <code>file_type</code> ('pdf'|'image'), <code>sort_order</code>, <code>is_active</code></td></tr>
+    <tr><td><code>applications</code></td><td>Student scholarship applications</td><td><code>id</code> (PK), <code>student_id</code> (FK), <code>scholarship_id</code> (FK), <code>UNIQUE(student_id, scholarship_id)</code>, <code>applicant_type</code>, snapshot fields, <code>status</code> ('Submitted'|'Under Review'|'Requirements Verified'|'Forwarded to Providers'), <code>staff_message</code>, <code>forwarded_at</code>, <code>forwarded_by</code>, <code>resubmission_requested_at</code>, <code>resubmission_completed_at</code>, <code>submitted_at</code>, <code>updated_at</code></td></tr>
+    <tr><td><code>application_documents</code></td><td>Submitted requirements per application</td><td><code>id</code> (PK), <code>application_id</code> (FK), <code>requirement_id</code> (FK), <code>requirement_name</code>, <code>file_type</code>, <code>status</code> ('Submitted'|'Verified'|'Needs Correction'), <code>staff_comment</code>, <code>reviewed_by</code> (FK), <code>reviewed_at</code></td></tr>
+    <tr><td><code>document_files</code></td><td>Versioned uploaded files</td><td><code>id</code> (PK), <code>document_id</code> (FK), <code>version_no</code>, <code>original_name</code>, <code>stored_name</code>, <code>mime_type</code>, <code>size_bytes</code>, <code>is_current</code> (partial unique index), <code>uploaded_at</code></td></tr>
+    <tr><td><code>provider_submissions</code></td><td>Provider forwarding batches</td><td><code>id</code> (PK), <code>scholarship_id</code> (FK), <code>submitted_by</code> (FK &rarr; <code>staff</code>), <code>messenger_link</code>, <code>notes</code>, <code>submitted_at</code></td></tr>
+    <tr><td><code>provider_submission_items</code></td><td>Applications in a forwarding batch</td><td><code>id</code> (PK), <code>submission_id</code> (FK), <code>application_id</code> (FK)</td></tr>
+    <tr><td><code>activity_log</code></td><td>Audit &amp; correction history (1M+ rows)</td><td><code>id</code> (PK), <code>application_id</code> (FK), <code>actor_type</code>, <code>actor_id</code>, <code>action</code>, <code>detail</code> (TEXT), <code>created_at</code></td></tr>
+    <tr><td><code>notifications</code></td><td>In-app student notifications</td><td><code>id</code> (PK), <code>student_id</code> (FK), <code>application_id</code> (FK), <code>type</code>, <code>message</code> (TEXT), <code>link_url</code>, <code>is_read</code>, <code>created_at</code></td></tr>
+    <tr><td><code>email_queue</code></td><td>Async outbound email queue</td><td><code>id</code> (PK), <code>to_email</code>, <code>to_name</code>, <code>subject</code>, <code>body_html</code>, <code>body_text</code>, <code>attempts</code>, <code>last_error</code>, <code>sent_at</code>, <code>created_at</code></td></tr>
+    <tr><td><code>signup_otps</code> &amp; <code>login_attempts</code></td><td>Auth OTPs &amp; rate limiting</td><td><code>signup_otps</code> (<code>email</code>, <code>otp_hash</code>, <code>payload</code>, <code>attempts</code>, <code>expires_at</code>, <code>last_sent_at</code>), <code>login_attempts</code> (<code>kind</code>, <code>identifier</code>, <code>ip</code>, <code>attempted_at</code>)</td></tr>
   </tbody>
 </table>
+
+<p><strong>Database Programmability &amp; Security:</strong></p>
+<ul>
+  <li><strong>Triggers (<code>sql/triggers.sql</code>):</strong> <code>trg_applications_updated_at</code>, <code>trg_sync_app_on_doc_change</code>, <code>trg_validate_application_status</code>, <code>trg_audit_application_status</code>, <code>trg_audit_doc_review</code>, <code>trg_prevent_forwarded_doc_edit</code>, <code>trg_ensure_single_current_file</code>, <code>trg_normalize_student_fields</code>.</li>
+  <li><strong>Stored Functions (<code>sql/functions.sql</code>):</strong> <code>fn_get_scholarship_stats()</code>, <code>fn_search_applicants()</code>, <code>fn_get_student_applications()</code>, <code>fn_unread_notification_count()</code>.</li>
+  <li><strong>Stored Procedures (<code>sql/procedures.sql</code>):</strong> <code>sp_create_application()</code>, <code>sp_review_document()</code>, <code>sp_update_application_status()</code>, <code>sp_delete_provider()</code>.</li>
+  <li><strong>RBAC (<code>sql/roles.sql</code>):</strong> Non-superuser least-privilege roles <code>verischolar_student</code>, <code>verischolar_staff</code>, and <code>verischolar_admin</code>.</li>
+</ul>
 
 </body>
 </html>

@@ -122,13 +122,12 @@ $page    = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 25;
 $offset  = ($page - 1) * $perPage;
 
-$specialStatuses = ['Needs Resubmission', 'Waiting for Resubmission', 'Already Complied', 'Closed Application'];
-if (in_array($filters['status'], $specialStatuses, true)) {
+$specialStatus = ['Needs Correction', 'Already Complied', 'Closed Application'];
+if (in_array($filters['status'], $specialStatus, true)) {
     // Apply these workflow filters in SQL BEFORE pagination; filtering only the current page
     // would hide matching applicants on later pages and produce incorrect totals.
     $whereStatus = match ($filters['status']) {
-        'Needs Resubmission' => "EXISTS (SELECT 1 FROM application_documents d WHERE d.application_id=a.id AND d.status='Needs Correction')",
-        'Waiting for Resubmission' => "a.resubmission_requested_at IS NOT NULL AND a.resubmission_completed_at IS NULL",
+        'Needs Correction' => "(EXISTS (SELECT 1 FROM application_documents d JOIN scholarship_requirements sr ON sr.id=d.requirement_id AND sr.is_active=1 WHERE d.application_id=a.id AND d.status='Needs Correction') OR (a.resubmission_requested_at IS NOT NULL AND a.resubmission_completed_at IS NULL))",
         'Already Complied' => "a.resubmission_completed_at IS NOT NULL",
         'Closed Application' => "a.forwarded_at IS NOT NULL AND a.resubmission_completed_at IS NULL",
     };
@@ -206,24 +205,82 @@ $area = 'staff';
 $nav  = 'monitor';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="<?= url('staff/monitoring/monitor.php') ?>">Monitor</a></li>
-        <?php
-        $parts = preg_split('/\s+[-–—]\s+/u', trim((string)$sch['title']), 2);
-        if (mb_strtolower(trim((string)$sch['provider'])) === 'local government scholarship' && count($parts) === 2): ?>
-        <li class="breadcrumb-item"><a href="<?= e(url('staff/monitoring/monitor.php?program=' . urlencode($parts[0]))) ?>"><?= e($parts[0]) ?></a></li>
-        <li class="breadcrumb-item active"><?= e($parts[1]) ?></li>
-        <?php else: ?>
-        <li class="breadcrumb-item active"><?= e($sch['title']) ?></li>
-        <?php endif; ?>
-    </ol>
-</nav>
+<style>
+/* Kulay lang. Green = tapos, Gold = naghihintay, Red = may aayusin, Maroon = action, Beige = neutral */
+
+/* Badges sa Provider Submission */
+.badge.vs-waiting  { background:#FBF0D2; color:#8A5A00; border:1px solid #EBD59A; }
+.badge.vs-needs    { background:#FBE4E1; color:#9E1F1A; border:1px solid #F1B8B2; }
+.badge.vs-complied { background:#E3F1E7; color:#256B3E; border:1px solid #B9DCC5; }
+.badge.vs-closed   { background:#ECEAE6; color:#55504A; border:1px solid #CFCAC1; }
+
+/* Kulay ng bawat status sa dropdown */
+select#status option { color:#2B2B2B; font-weight:600; }
+select#status option[value="Submitted"] { color:#5B5547; }
+select#status option[value="Under Review"] { color:#8A5A00; }
+select#status option[value="Requirements Verified"],
+select#status option[value="Forwarded to Providers"],
+select#status option[value="Already Complied"] { color:#256B3E; }
+select#status option[value="Needs Correction"] { color:#9E1F1A; }
+select#status option[value="Closed Application"] { color:#6F6A63; }
+
+/* Links at table */
+.table a.fw-semibold, .breadcrumb-item a { color:#7A1313; }
+.table a.fw-semibold:hover, .breadcrumb-item a:hover { color:#5E0E0E; }
+.table thead th { color:#6B1A1A; }
+.table-hover > tbody > tr:hover > * { --bs-table-bg-state:#F3EFE6; }
+
+/* Alerts */
+.alert.alert-warning   { background:#FBF0D2; color:#8A5A00; border-color:#EBD59A; }
+.alert.alert-danger    { background:#FBE4E1; color:#9E1F1A; border-color:#F1B8B2; }
+.alert.alert-success   { background:#E3F1E7; color:#256B3E; border-color:#B9DCC5; }
+.alert.alert-info,
+.alert.alert-secondary { background:#ECE7DA; color:#5B5547; border-color:#D8D1BF; }
+
+/* Form, checkbox at pagination: walang blue */
+.form-control:focus, .form-select:focus, .form-check-input:focus { border-color:#E0A030; box-shadow:0 0 0 .2rem rgba(224,160,48,.25); }
+.form-check-input:checked { background-color:#7A1313; border-color:#7A1313; }
+.pagination .page-link { color:#7A1313; }
+.pagination .page-link:hover { color:#5E0E0E; background:#F3EFE6; }
+.pagination .page-item.active .page-link { background:#7A1313; border-color:#7A1313; color:#fff; }
+.pagination .page-link:focus { box-shadow:0 0 0 .2rem rgba(224,160,48,.35); }
+
+/* Font */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700&display=swap');
+.vs-page, .panel, .table { font-family:"Inter","Segoe UI",Arial,sans-serif; }
+.vs-title { margin:0 0 .25rem; padding:0; border:0; font-family:"Playfair Display", Georgia, serif;
+  font-size:clamp(1.6rem, 2.6vw, 2rem); font-weight:700; line-height:1.2; color:#5c1414; }
+.vs-sub { font-size:.875rem; color:#5f5a55; }
+
+/* Back button */
+.back-btn { display:inline-flex; align-items:center; gap:.4rem; min-height:34px; padding:.3rem .8rem; background:#fff;
+  border:1px solid #7A1313; border-radius:8px; color:#7A1313; font-weight:600; font-size:.82rem; text-decoration:none; }
+.back-btn:hover, .back-btn:focus-visible, .back-btn:active { background:#7A1313; color:#fff; }
+
+/* Mas maliit na buttons at fields */
+#record-tools .btn, form.panel .btn, .table .btn { display:inline-flex; align-items:center; justify-content:center; gap:.35rem;
+  min-height:34px; height:34px; padding:0 .8rem; font-size:.82rem; font-weight:600; white-space:nowrap; }
+.table .btn { height:30px; min-height:30px; font-size:.78rem; }
+form.panel .form-control, form.panel .form-select { height:34px; min-height:34px; padding-top:.2rem; padding-bottom:.2rem; font-size:.84rem; }
+
+/* Table */
+.table thead th { font-size:.72rem; }
+.table td { font-size:.84rem; }
+.table a.fw-semibold { text-decoration:none; }
+.table .badge { font-size:.72rem; font-weight:600; }
+</style>
+<?php
+$parts = preg_split('/\s+[-–—]\s+/u', trim((string)$sch['title']), 2);
+$isLgu = mb_strtolower(trim((string)$sch['provider'])) === 'local government scholarship' && count($parts) === 2;
+$backUrl   = $isLgu ? url('staff/monitoring/monitor.php?program=' . urlencode($parts[0])) : url('staff/monitoring/monitor.php');
+$backLabel = $isLgu ? 'Back to ' . $parts[0] : 'Back to Monitor';
+?>
+<a class="back-btn mb-3" href="<?= e($backUrl) ?>"><i class="bi bi-arrow-left"></i> <?= e($backLabel) ?></a>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h1 class="h3 page-title mb-0">Applicant List</h1>
-        <div class="text-muted"><?= e($sch['title']) ?> · <?= (int)$sch['slots'] ?> slot(s) · Deadline <?= fmt_date($sch['deadline']) ?></div>
+        <h1 class="vs-title">Applicant List</h1>
+        <div class="vs-sub"><?= e($sch['title']) ?> · <?= (int)$sch['slots'] ?> slot(s) · Deadline <?= fmt_date($sch['deadline']) ?></div>
     </div>
     <div class="d-flex flex-wrap gap-2" id="record-tools" data-prepare-url="<?= e(url('staff/exports/export_prepare.php?id=' . $sid)) ?>">
         <button type="button" class="btn btn-outline-pup" data-bs-toggle="modal" data-bs-target="#updateModal"><i class="bi bi-megaphone"></i> Send Update</button>
@@ -244,8 +301,8 @@ require __DIR__ . '/../../includes/layout/header.php';
         <div class="col-md-3">
             <label class="form-label small mb-1" for="status">Status</label>
             <select class="form-select" id="status" name="status">
-                <option value="">All statuses</option>
-                <?php foreach (['Submitted','Under Review','Requirements Verified','Forwarded to Providers','Needs Resubmission','Waiting for Resubmission','Already Complied','Closed Application'] as $statusOption): ?>
+                <option value="">All status</option>
+                <?php foreach (['Submitted','Under Review','Requirements Verified','Forwarded to Providers','Needs Correction','Already Complied','Closed Application'] as $statusOption): ?>
                 <option value="<?= e($statusOption) ?>" <?= $filters['status'] === $statusOption ? 'selected' : '' ?>><?= e($statusOption) ?></option>
                 <?php endforeach; ?>
             </select>
@@ -289,13 +346,13 @@ require __DIR__ . '/../../includes/layout/header.php';
                             $needsResubmit = (bool)$providerState->fetchColumn();
                         ?>
                         <?php if (!empty($forwardedAt[(int)$a['id']]['resubmission_requested_at']) && empty($forwardedAt[(int)$a['id']]['resubmission_completed_at'])): ?>
-                            <span class="badge bg-warning text-dark">Waiting for Resubmission</span>
+                            <span class="badge vs-needs">Needs Correction</span>
                         <?php elseif ($needsResubmit): ?>
-                            <span class="badge bg-danger">Needs Resubmission</span>
+                            <span class="badge vs-needs">Needs Correction</span>
                         <?php elseif (!empty($forwardedAt[(int)$a['id']]['resubmission_completed_at'])): ?>
-                            <span class="badge bg-success">Already Complied</span>
+                            <span class="badge vs-complied">Already Complied</span>
                         <?php elseif (!empty($forwardedAt[(int)$a['id']]['forwarded_at'])): ?>
-                            <span class="badge bg-secondary">Closed Application</span><div class="text-muted mt-1"><?= fmt_date($forwardedAt[(int)$a['id']]['forwarded_at'], 'M d, Y g:i A') ?></div>
+                            <span class="badge vs-closed">Closed Application</span><div class="text-muted mt-1"><?= fmt_date($forwardedAt[(int)$a['id']]['forwarded_at'], 'M d, Y g:i A') ?></div>
                         <?php else: ?>
                             <span class="text-muted">Not yet forwarded</span>
                         <?php endif; ?>

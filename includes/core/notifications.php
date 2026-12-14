@@ -88,7 +88,7 @@ function notify_scholarship_update(int $scholarshipId, string $title, array $req
     $details = $requirementChanges ? "\n\nRequirement changes:\n- " . implode("\n- ", $requirementChanges) : '';
     foreach ($q->fetchAll() as $a) {
         try {
-            $message = "The requirements or details for the scholarship ‘$title’ have been updated. Please review your application in My Applications." . $details;
+            $message = "The requirements or details for the scholarship ‘{$title}’ have been updated. Please review your application in My Applications." . $details;
             notify((int)$a['student_id'], (int)$a['id'], 'update', $message, 'Scholarship update: ' . $title, null, null, $message);
             $n++;
         } catch (Throwable $ex) {

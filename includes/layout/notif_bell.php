@@ -24,6 +24,28 @@ $bellMeta = [
     'not_qualified' => ['Not Qualified', 't-warn'],
 ];
 ?>
+<style>
+/* Clear All: maroon, hindi asul */
+#clear-all-notifications .btn-clear-all,
+#clear-all-notifications .btn-clear-all:focus,
+#clear-all-notifications .btn-clear-all:active {
+    color: #7A1313 !important;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: none !important;
+    outline: 0;
+}
+#clear-all-notifications .btn-clear-all:hover:not(:disabled) {
+    color: #5C1414 !important;
+    text-decoration: underline;
+}
+#clear-all-notifications .btn-clear-all:focus-visible { color: #C58A1C !important; }
+#clear-all-notifications .btn-clear-all:disabled {
+    color: #9A948A !important;
+    opacity: .7;
+    cursor: not-allowed;
+}
+</style>
 <li class="nav-item dropdown" id="notif-bell" data-read-url="<?= url('student/notifications/notifications_read.php') ?>">
     <a class="nav-link icon-link bell-btn" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
@@ -33,7 +55,7 @@ $bellMeta = [
         <div class="bell-head d-flex justify-content-between align-items-center"><span>Notifications</span>
             <form method="post" action="<?= e(url('student/notifications/notifications_read.php')) ?>" class="m-0" id="clear-all-notifications">
                 <?= csrf_field() ?><input type="hidden" name="action" value="clear_all">
-                <button type="submit" class="btn btn-sm btn-link p-0" <?= !$bellNotes ? 'disabled' : '' ?> data-confirm="Clear all notifications? This cannot be undone.">Clear All</button>
+                <button type="submit" class="btn btn-sm btn-link btn-clear-all p-0" <?= !$bellNotes ? 'disabled' : '' ?> data-confirm="Clear all notifications? This cannot be undone.">Clear All</button>
             </form>
         </div>
         <div class="bell-scroll">
