@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IV. Proposed System Design — VeriScholar</title>
+<style>
+  @page {
+    size: A4;
+    margin: 1in;
+  }
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11pt;
+    line-height: 1.5;
+    color: #111;
+    max-width: 210mm;
+    margin: 0 auto;
+    padding: 1in;
+    background: #fff;
+  }
+  @media print {
+    body { padding: 0; max-width: none; }
+    .no-print { display: none; }
+    .page-break { page-break-before: always; }
+    .diagram-box { break-inside: avoid; }
+  }
+  h1 { font-size: 15pt; margin: 0 0 8pt; color: #7a1f1f; }
+  h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 1px solid #ccc; padding-bottom: 3pt; color: #7a1f1f; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 6pt; }
+  p, li { margin: 0 0 8pt; }
+  .diagram-box {
+    margin: 10pt 0 16pt;
+    padding: 8pt;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    text-align: center;
+    background: #fff;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10pt 0 14pt;
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+  th, td {
+    border: 1px solid #888;
+    padding: 5pt 6pt;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f3eeee; font-weight: bold; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f4f4f4; padding: 1pt 3pt; }
+  .print-bar {
+    background: #7a1f1f; color: #fff; padding: 10px 16px; margin-bottom: 18px;
+    border-radius: 6px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .print-bar button {
+    background: #fff; color: #7a1f1f; border: 0; padding: 6px 14px; font-weight: bold;
+    border-radius: 4px; cursor: pointer;
+  }
+</style>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });
+</script>
+</head>
+<body>
+
+<div class="print-bar no-print">
+  <span><strong>VeriScholar — Section IV: Proposed System Design</strong> (A4 · 1" Margins · Arial 11pt · 1.5 Spacing)</span>
+  <button onclick="window.print()">Print / Save as PDF</button>
+</div>
+
+<h1>IV. Proposed System Design</h1>
+<p><strong>Project:</strong> VeriScholar — Scholarship Application Document Submission and Monitoring System (PUP Sto. Tomas Campus – OSAS)</p>
+
+<h2>A. System &amp; Frontend Design</h2>
+
+<h3>System Flowchart</h3>
+<p>End-to-end navigation and decision flow across the Student Portal and OSAS Staff Portal:</p>
+<div class="diagram-box">
+<pre class="mermaid">
+flowchart TD
+    Start(["Start: index.php"]) --> Role{"Select Role"}
+    Role -->|Student| SHome["student/home.php (Browse Scholarships)"]
+    SHome --> SDetail["Open Scholarship Detail Modal"]
+    SDetail --> SAuthCheck{"Logged In?"}
+    SAuthCheck -->|No| SAuth["student/auth.php (Login / Signup + OTP)"]
+    SAuth --> SApply
+    SAuthCheck -->|Yes| SApply["student/apply.php (Fill Info & Upload Docs)"]
+    SApply --> SSubmit["CALL sp_create_application() + Queue Email"]
+    SSubmit --> SMyApps["student/my_applications.php (Track Status)"]
+    SMyApps --> SAppView["student/application.php (Details & History)"]
+    SAppView --> SFix{"Doc Needs Correction?"}
+    SFix -->|Yes| SReupload["Upload New File Version (v2+)"]
+    SReupload --> SAppView
+    SFix -->|No| SEnd(["Wait for OSAS Review"])
+
+    Role -->|OSAS Staff| StLogin["staff/login.php"]
+    StLogin --> StPwdCheck{"Must Change Password?"}
+    StPwdCheck -->|Yes| StAccount["staff/account.php (Update Password)"]
+    StAccount --> StHome
+    StPwdCheck -->|No| StHome["staff/home.php (Stats & Scholarship Grid)"]
+    StHome --> StAction{"Staff Action"}
+    StAction -->|Add/Edit Scholarship| StForm["staff/scholarship_form.php (Cropper & Reqs)"]
+    StAction -->|Monitor Applicants| StMonitor["staff/monitor.php (Paginated Overview)"]
+    StMonitor --> StList["staff/applicants.php (Filter, Export CSV, Remind)"]
+    StList --> StView["staff/application_view.php (Preview & Review)"]
+    StView --> StReview["CALL sp_review_document() & sp_update_application_status()"]
+    StReview --> StEnd(["Updated & Student Notified"])
+    StAction -->|DB & Trigger Monitor| StDBMon["staff/db_monitor.php (Triggers, Logs, Node)"]
+</pre>
+</div>
+
+<div class="page-break"></div>
+<h2>B. Backend Design</h2>
+
+<h3>Entity Relationship Diagram (ERD)</h3>
+<p>Relational PostgreSQL database structure, primary/foreign keys, and cardinalities:</p>
+<div class="diagram-box">
+<pre class="mermaid">
+erDiagram
+    STUDENTS {
+        int id PK
+        varchar student_no UK
+        varchar full_name
+        varchar email UK
+        date birthday
+        varchar address
+        varchar program
+        varchar year_section
+        varchar password_hash
+        smallint must_change_password
+    }
+    STAFF {
+        int id PK
+        varchar username UK
+        varchar full_name
+        varchar role
+        varchar password_hash
+        smallint is_active
+        smallint must_change_password
+    }
+    PROVIDERS {
+        int id PK
+        varchar name UK
+        varchar cover_image
+        varchar banner_image
+    }
+    SCHOLARSHIPS {
+        int id PK
+        int provider_id FK
+        varchar title
+        int slots
+        date deadline
+        varchar applicant_type
+        varchar status
+        smallint reopened
+    }
+    SCHOLARSHIP_REQUIREMENTS {
+        int id PK
+        int scholarship_id FK
+        varchar name
+        varchar file_type
+        int sort_order
+        smallint is_active
+    }
+    APPLICATIONS {
+        int id PK
+        int student_id FK
+        int scholarship_id FK
+        varchar applicant_type
+        varchar status
+        varchar staff_message
+        timestamp submitted_at
+        timestamp updated_at
+    }
+    APPLICATION_DOCUMENTS {
+        int id PK
+        int application_id FK
+        int requirement_id FK
+        varchar status
+        varchar staff_comment
+        int reviewed_by FK
+    }
+    DOCUMENT_FILES {
+        int id PK
+        int document_id FK
+        int version_no
+        varchar original_name
+        varchar stored_name
+        bigint size_bytes
+        smallint is_current
+    }
+    ACTIVITY_LOG {
+        int id PK
+        int application_id FK
+        varchar actor_type
+        varchar action
+        text detail
+        timestamp created_at
+    }
+    NOTIFICATIONS {
+        int id PK
+        int student_id FK
+        int application_id FK
+        varchar type
+        text message
+        smallint is_read
+    }
+    EMAIL_QUEUE {
+        int id PK
+        varchar to_email
+        varchar subject
+        int attempts
+        timestamp sent_at
+    }
+
+    PROVIDERS ||--o{ SCHOLARSHIPS : "has"
+    SCHOLARSHIPS ||--o{ SCHOLARSHIP_REQUIREMENTS : "requires"
+    STUDENTS ||--o{ APPLICATIONS : "submits"
+    SCHOLARSHIPS ||--o{ APPLICATIONS : "receives"
+    APPLICATIONS ||--o{ APPLICATION_DOCUMENTS : "includes"
+    SCHOLARSHIP_REQUIREMENTS ||--o{ APPLICATION_DOCUMENTS : "templates"
+    APPLICATION_DOCUMENTS ||--o{ DOCUMENT_FILES : "versions"
+    STAFF ||--o{ APPLICATION_DOCUMENTS : "reviews"
+    APPLICATIONS ||--o{ ACTIVITY_LOG : "logs"
+    STUDENTS ||--o{ NOTIFICATIONS : "receives"
+    APPLICATIONS ||--o{ NOTIFICATIONS : "triggers"
+</pre>
+</div>
+
+<div class="page-break"></div>
+<h3>Database Schema (PostgreSQL 14+)</h3>
+<table>
+  <thead>
+    <tr>
+      <th>Table</th>
+      <th>Purpose</th>
+      <th>Key Columns &amp; Constraints</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>students</code></td>
+      <td>Registered student accounts</td>
+      <td><code>id</code> (PK), <code>student_no</code> (UNIQUE, <code>LOWER()</code> index), <code>full_name</code>, <code>email</code> (UNIQUE, <code>LOWER()</code> index), <code>birthday</code>, <code>address</code>, <code>program</code>, <code>year_section</code>, <code>password_hash</code>, <code>must_change_password</code> (0|1), <code>created_at</code></td>
+    </tr>
+    <tr>
+      <td><code>staff</code></td>
+      <td>OSAS staff &amp; admin accounts</td>
+      <td><code>id</code> (PK), <code>username</code> (UNIQUE), <code>full_name</code>, <code>role</code> ('admin'|'staff'), <code>password_hash</code>, <code>is_active</code> (0|1), <code>must_change_password</code> (0|1), <code>created_at</code></td>
+    </tr>
+    <tr>
+      <td><code>providers</code></td>
+      <td>Scholarship provider categories</td>
+      <td><code>id</code> (PK), <code>name</code> (UNIQUE), <code>cover_image</code>, <code>banner_image</code>, <code>created_at</code></td>
+    </tr>
+    <tr>
+      <td><code>scholarships</code></td>
+      <td>Scholarship listings</td>
+      <td><code>id</code> (PK), <code>provider_id</code> (FK &rarr; <code>providers</code>), <code>title</code>, <code>provider</code>, <code>description</code>, <code>slots</code> (&ge;1), <code>deadline</code>, <code>applicant_type</code> ('New'|'Existing'|'Both'), <code>notes</code>, <code>cover_image</code>, <code>cover_pos</code>, <code>status</code> ('open'|'closed'), <code>reopened</code> (0|1)</td>
+    </tr>
+    <tr>
+      <td><code>scholarship_requirements</code></td>
+      <td>Required documents per scholarship</td>
+      <td><code>id</code> (PK), <code>scholarship_id</code> (FK &rarr; <code>scholarships</code>), <code>name</code>, <code>file_type</code> ('pdf'|'image'), <code>sort_order</code>, <code>is_active</code> (0|1)</td>
+    </tr>
+    <tr>
+      <td><code>applications</code></td>
+      <td>Student scholarship applications</td>
+      <td><code>id</code> (PK), <code>student_id</code> (FK), <code>scholarship_id</code> (FK), <code>UNIQUE(student_id, scholarship_id)</code>, <code>applicant_type</code>, snapshot fields (<code>full_name</code>, <code>birthday</code>, <code>address</code>, <code>program</code>, <code>year_section</code>), <code>status</code>, <code>staff_message</code>, <code>submitted_at</code>, <code>updated_at</code></td>
+    </tr>
+    <tr>
+      <td><code>application_documents</code></td>
+      <td>Submitted requirements per application</td>
+      <td><code>id</code> (PK), <code>application_id</code> (FK), <code>requirement_id</code> (FK), <code>requirement_name</code>, <code>file_type</code>, <code>status</code> ('Submitted'|'Verified'|'Needs Correction'), <code>staff_comment</code>, <code>reviewed_by</code> (FK &rarr; <code>staff</code>), <code>reviewed_at</code></td>
+    </tr>
+    <tr>
+      <td><code>document_files</code></td>
+      <td>Versioned uploaded files</td>
+      <td><code>id</code> (PK), <code>document_id</code> (FK), <code>version_no</code>, <code>original_name</code>, <code>stored_name</code>, <code>mime_type</code>, <code>size_bytes</code>, <code>is_current</code> (partial unique index <code>WHERE is_current = 1</code>), <code>uploaded_at</code></td>
+    </tr>
+    <tr>
+      <td><code>activity_log</code></td>
+      <td>Audit &amp; correction history</td>
+      <td><code>id</code> (PK), <code>application_id</code> (FK), <code>actor_type</code> ('student'|'staff'|'system'), <code>actor_id</code>, <code>action</code>, <code>detail</code> (TEXT), <code>created_at</code></td>
+    </tr>
+    <tr>
+      <td><code>notifications</code></td>
+      <td>In-app student notifications</td>
+      <td><code>id</code> (PK), <code>student_id</code> (FK), <code>application_id</code> (FK), <code>type</code>, <code>message</code> (TEXT), <code>is_read</code> (0|1), <code>created_at</code></td>
+    </tr>
+    <tr>
+      <td><code>email_queue</code></td>
+      <td>Async outbound email queue</td>
+      <td><code>id</code> (PK), <code>to_email</code>, <code>to_name</code>, <code>subject</code>, <code>body_html</code>, <code>body_text</code>, <code>attempts</code>, <code>last_error</code>, <code>sent_at</code>, <code>created_at</code></td>
+    </tr>
+    <tr>
+      <td><code>signup_otps</code></td>
+      <td>Pending email OTP verifications</td>
+      <td><code>id</code> (PK), <code>email</code>, <code>otp_hash</code>, <code>payload</code> (JSON), <code>attempts</code>, <code>expires_at</code>, <code>last_sent_at</code></td>
+    </tr>
+    <tr>
+      <td><code>login_attempts</code></td>
+      <td>Login rate-limiting log</td>
+      <td><code>id</code> (PK), <code>kind</code>, <code>identifier</code>, <code>ip</code>, <code>attempted_at</code></td>
+    </tr>
+  </tbody>
+</table>
+
+</body>
+</html>

@@ -14,12 +14,26 @@
         initConfirm();
         initRequirementBuilder();
         initPreview();
+        initHistoryScroll();
     });
 
     /* ---------- Notification bell: mark everything as read when the dropdown opens ---------- */
     function initNotifBell() {
         var bell = $('notif-bell'), badge = $('bell-badge');
         if (!bell || !badge) { return; }
+        var clearForm = document.getElementById('clear-all-notifications');
+        if (clearForm) {
+            clearForm.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                var token = document.querySelector('meta[name="csrf-token"]');
+                var data = new FormData(clearForm);
+                fetch(clearForm.action, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: token ? { 'X-CSRF-Token': token.content } : {},
+                    body: data
+                }).then(function (res) { if (res.ok) { window.location.reload(); } });
+            });
+        }
         bell.addEventListener('shown.bs.dropdown', function () {
             if (badge.classList.contains('d-none')) { return; }
             var meta = document.querySelector('meta[name="csrf-token"]');
@@ -246,6 +260,18 @@
             renumber();
         });
         renumber();
+    }
+
+    /* ---------- History cards: show 4 records, scroll for the rest ---------- */
+    function initHistoryScroll() {
+        var VISIBLE = 4;
+        document.querySelectorAll('.history-scroll').forEach(function (box) {
+            var items = box.querySelectorAll('.timeline > li');
+            if (items.length <= VISIBLE) { return; }
+            var first = items[0], last = items[VISIBLE - 1];
+            var h = (last.offsetTop + last.offsetHeight) - first.offsetTop;
+            box.style.maxHeight = h + 'px';
+        });
     }
 
     /* ---------- Staff: document preview modal ---------- */

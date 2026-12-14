@@ -33,21 +33,34 @@ AFTER INSERT OR UPDATE ON application_documents
 FOR EACH ROW
 EXECUTE FUNCTION fn_sync_app_on_doc_change();
 
--- 3. Validate application status transitions (all docs must be Verified before completion/forwarding)
+-- 3. Validate application status transitions
+--    Requirements Verified: every document must be Verified.
+--    Forwarded to Providers: no document may be waiting for a correction.
 CREATE OR REPLACE FUNCTION fn_validate_application_status()
 RETURNS TRIGGER AS $$
 DECLARE
     v_unverified INT;
+    v_fix        INT;
 BEGIN
-    IF NEW.status IN ('Requirements Complete', 'Forwarded to PUP Main Campus')
-       AND (OLD.status IS DISTINCT FROM NEW.status) THEN
-        SELECT COUNT(*) INTO v_unverified
-        FROM application_documents
-        WHERE application_id = NEW.id AND status <> 'Verified';
-
-        IF v_unverified > 0 THEN
-            RAISE EXCEPTION 'Cannot set status to "%": % document(s) are not yet Verified.', NEW.status, v_unverified
-                USING ERRCODE = 'check_violation';
+    IF OLD.status IS DISTINCT FROM NEW.status THEN
+        IF NEW.status = 'Requirements Verified' THEN
+            SELECT COUNT(*) INTO v_unverified
+            FROM application_documents d
+            JOIN scholarship_requirements sr ON sr.id = d.requirement_id AND sr.is_active = 1
+            WHERE d.application_id = NEW.id AND d.status <> 'Verified';
+            IF v_unverified > 0 THEN
+                RAISE EXCEPTION 'Cannot set status to "%": % document(s) are not yet Verified.', NEW.status, v_unverified
+                    USING ERRCODE = 'check_violation';
+            END IF;
+        ELSIF NEW.status = 'Forwarded to Providers' THEN
+            SELECT COUNT(*) INTO v_fix
+            FROM application_documents d
+            JOIN scholarship_requirements sr ON sr.id = d.requirement_id AND sr.is_active = 1
+            WHERE d.application_id = NEW.id AND d.status = 'Needs Correction';
+            IF v_fix > 0 THEN
+                RAISE EXCEPTION 'Cannot forward: % document(s) still need correction.', v_fix
+                    USING ERRCODE = 'check_violation';
+            END IF;
         END IF;
     END IF;
     RETURN NEW;
@@ -109,15 +122,15 @@ AFTER UPDATE OF status, staff_comment ON application_documents
 FOR EACH ROW
 EXECUTE FUNCTION fn_audit_doc_review();
 
--- 6. Prevent modifying documents once the application is Forwarded to PUP Main Campus
+-- 6. Prevent modifying documents once the application is Forwarded to Providers
 CREATE OR REPLACE FUNCTION fn_prevent_forwarded_doc_edit()
 RETURNS TRIGGER AS $$
 DECLARE
     v_app_status VARCHAR(40);
 BEGIN
     SELECT status INTO v_app_status FROM applications WHERE id = NEW.application_id;
-    IF v_app_status = 'Forwarded to PUP Main Campus' THEN
-        RAISE EXCEPTION 'Cannot modify documents: application % has already been forwarded to PUP Main Campus.', NEW.application_id
+    IF v_app_status = 'Forwarded to Providers' THEN
+        RAISE EXCEPTION 'Cannot modify documents: application % has already been forwarded to the Providers.', NEW.application_id
             USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;

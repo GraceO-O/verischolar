@@ -59,8 +59,8 @@ AS $$
         a.full_name, a.birthday, a.address, a.program, a.year_section,
         a.status, a.staff_message, a.submitted_at, a.updated_at,
         st.student_no,
-        (SELECT COUNT(*) FROM application_documents d WHERE d.application_id = a.id) AS doc_total,
-        (SELECT COUNT(*) FROM application_documents d WHERE d.application_id = a.id AND d.status = 'Verified') AS doc_ok,
+        (SELECT COUNT(*) FROM application_documents d JOIN scholarship_requirements sr ON sr.id=d.requirement_id AND sr.is_active=1 WHERE d.application_id = a.id) AS doc_total,
+        (SELECT COUNT(*) FROM application_documents d JOIN scholarship_requirements sr ON sr.id=d.requirement_id AND sr.is_active=1 WHERE d.application_id = a.id AND d.status = 'Verified') AS doc_ok,
         COUNT(*) OVER() AS total_count
     FROM applications a
     JOIN students st ON st.id = a.student_id
@@ -69,7 +69,7 @@ AS $$
       AND (
             COALESCE(TRIM(p_query), '') = ''
             OR a.full_name ILIKE '%' || TRIM(p_query) || '%'
-            OR st.student_no ILIKE '%' || TRIM(p_query) || '%'
+            OR st.email ILIKE '%' || TRIM(p_query) || '%'
       )
     ORDER BY a.submitted_at DESC
     LIMIT GREATEST(p_limit, 1)

@@ -37,9 +37,8 @@ const FILE_TYPES = [
 const APPLICATION_STATUSES = [
     'Submitted',
     'Under Review',
-    'Action Required',
-    'Requirements Complete',
-    'Forwarded to PUP Main Campus',
+    'Requirements Verified',
+    'Forwarded to Providers',
 ];
 const DOC_STATUSES = ['Submitted', 'Verified', 'Needs Correction'];
 const APPLICANT_TYPES = [

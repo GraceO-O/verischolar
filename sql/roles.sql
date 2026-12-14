@@ -7,13 +7,13 @@ BEGIN;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verischolar_student') THEN
-        CREATE ROLE verischolar_student LOGIN PASSWORD 'ChangeMe_Student_2026!';
+        CREATE ROLE verischolar_student LOGIN PASSWORD 'studentme';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verischolar_staff') THEN
-        CREATE ROLE verischolar_staff LOGIN PASSWORD 'ChangeMe_Staff_2026!';
+        CREATE ROLE verischolar_staff LOGIN PASSWORD 'staffme';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verischolar_admin') THEN
-        CREATE ROLE verischolar_admin LOGIN PASSWORD 'ChangeMe_Admin_2026!';
+        CREATE ROLE verischolar_admin LOGIN PASSWORD 'adminme';
     END IF;
 END $$;
 

@@ -21,7 +21,7 @@ if ($dlWindow['count'] > 60) {
 
 $id = (int)($_GET['id'] ?? 0);
 $st = db()->prepare(
-    'SELECT f.*, a.student_id
+    'SELECT f.*, a.student_id, a.full_name AS applicant_name, d.requirement_name
      FROM document_files f
      JOIN application_documents d ON d.id = f.document_id
      JOIN applications a ON a.id = d.application_id
@@ -44,11 +44,12 @@ if (!is_file($path)) {
 }
 
 $mime = in_array($file['mime_type'], ['application/pdf', 'image/jpeg', 'image/png'], true) ? $file['mime_type'] : 'application/octet-stream';
-$name = preg_replace('/[^A-Za-z0-9._ -]/', '_', $file['original_name']);
+$niceName = renamed_upload_name($file['applicant_name'], $file['requirement_name'], $file['stored_name']);
+$asciiName = preg_replace('/[^A-Za-z0-9._ -]/', '_', $niceName);
 $disp = (isset($_GET['dl']) || $mime === 'application/octet-stream') ? 'attachment' : 'inline';
 
 header('Content-Type: ' . $mime);
 header('Content-Length: ' . filesize($path));
-header('Content-Disposition: ' . $disp . '; filename="' . $name . '"');
+header('Content-Disposition: ' . $disp . '; filename="' . $asciiName . '"; filename*=UTF-8\'\'' . rawurlencode($niceName));
 header('Cache-Control: private, no-store');
 readfile($path);

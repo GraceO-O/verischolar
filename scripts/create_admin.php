@@ -60,4 +60,4 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute([$username, $fullName, password_hash($password, PASSWORD_DEFAULT)]);
 
-echo "Created OSAS admin account '{$username}'. You can now log in at staff/login.php.\n";
+echo "Created OSAS admin account '{$username}'. You can now log in at staff/auth/login.php.\n";

@@ -31,7 +31,7 @@ composer install
    3. `sql/procedures.sql`
    4. `sql/triggers.sql`
 
-> **Already have an older VeriScholar database?** Run `migrations.sql` instead of `database.sql`, then run `sql/functions.sql`, `sql/procedures.sql`, and `sql/triggers.sql`.
+> **Already have an older VeriScholar database?** Run `migrations.sql` instead of `database.sql`, then `sql/update_status_workflow.sql` (status names + provider-submission records), then `sql/functions.sql`, `sql/procedures.sql`, and `sql/triggers.sql`.
 
 ### 4. Add your database and email settings
 1. Open the `config` folder.

@@ -19,7 +19,7 @@ $$ LANGUAGE plpgsql;
 -- =====================================================================
 CREATE TABLE students (
     id            SERIAL PRIMARY KEY,
-    student_no    VARCHAR(30)  NOT NULL UNIQUE,
+    student_no    VARCHAR(30)  UNIQUE,            -- no longer collected; kept only for old records
     full_name     VARCHAR(150) NOT NULL,
     email         VARCHAR(190) NOT NULL UNIQUE,
     birthday      DATE         NOT NULL,
@@ -28,7 +28,9 @@ CREATE TABLE students (
     year_section  VARCHAR(30)  NOT NULL,
     password_hash        VARCHAR(255) NOT NULL,
     must_change_password SMALLINT     NOT NULL DEFAULT 0 CHECK (must_change_password IN (0, 1)),
-    created_at           TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at           TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    privacy_accepted_at  TIMESTAMP,
+    privacy_policy_version VARCHAR(20)
 );
 
 CREATE UNIQUE INDEX idx_students_email_lower ON students (LOWER(email));
@@ -105,14 +107,35 @@ CREATE TABLE applications (
                                 CHECK (status IN (
                                     'Submitted',
                                     'Under Review',
-                                    'Action Required',
-                                    'Requirements Complete',
-                                    'Forwarded to PUP Main Campus'
+                                    'Requirements Verified',
+                                    'Forwarded to Providers'
                                 )),
     staff_message  VARCHAR(500),
     submitted_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    forwarded_at   TIMESTAMP,
+    forwarded_by   INT          REFERENCES staff(id) ON DELETE SET NULL,
+    resubmission_requested_at TIMESTAMP,
+    resubmission_completed_at TIMESTAMP,
     UNIQUE (student_id, scholarship_id)
+);
+
+-- One row per submission to a scholarship provider, and the applications it contained
+CREATE TABLE provider_submissions (
+    id              SERIAL PRIMARY KEY,
+    scholarship_id  INT          NOT NULL REFERENCES scholarships(id) ON DELETE CASCADE,
+    submitted_by    INT          REFERENCES staff(id) ON DELETE SET NULL,
+    provider_email  VARCHAR(190) NOT NULL,
+    note            TEXT,
+    applicant_count INT          NOT NULL DEFAULT 0,
+    submitted_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_provider_sub_scholarship ON provider_submissions (scholarship_id, submitted_at DESC);
+
+CREATE TABLE provider_submission_items (
+    submission_id  INT NOT NULL REFERENCES provider_submissions(id) ON DELETE CASCADE,
+    application_id INT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+    PRIMARY KEY (submission_id, application_id)
 );
 
 CREATE INDEX idx_apps_scholarship_status ON applications (scholarship_id, status);
@@ -173,6 +196,7 @@ CREATE TABLE notifications (
     application_id INT          REFERENCES applications(id) ON DELETE CASCADE,
     type           VARCHAR(30)  NOT NULL,
     message        TEXT         NOT NULL,
+    link_url       VARCHAR(500),
     is_read        SMALLINT     NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
     created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
