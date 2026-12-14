@@ -1,18 +1,31 @@
-/* Shared tablet and mobile responsive adjustments (loaded last in style.css). */
+/* Shared responsive adjustments across all breakpoints (loaded last in style.css). */
 
 /* Global horizontal-overflow guard across all viewports */
 html, body {
     overflow-x: clip;
 }
-.panel, .card, .modal-content {
+.panel, .card, .modal-content, .table-responsive {
     max-width: 100%;
 }
 .table-responsive {
     -webkit-overflow-scrolling: touch;
 }
+img, video, iframe {
+    max-width: 100%;
+}
 
 /* =====================================================================
-   Tablet & Small Desktop (<= 991.98px)
+   Small Desktops / Large Tablets (<= 1199.98px)
+   ===================================================================== */
+@media (max-width: 1199.98px) {
+    .group-layout {
+        grid-template-columns: 220px minmax(0, 1fr);
+        gap: 1.15rem;
+    }
+}
+
+/* =====================================================================
+   Tablets & Collapsing Navbar (<= 991.98px)
    ===================================================================== */
 @media (max-width: 991.98px) {
     .sch-cover { height: 170px; }
@@ -27,6 +40,16 @@ html, body {
     .bell-menu {
         width: min(380px, calc(100vw - 2rem));
         max-width: 100%;
+    }
+    .group-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+        min-height: 0;
+    }
+    .category-editor-dialog {
+        width: min(100%, 720px);
+        max-height: 90vh;
+        overflow-y: auto;
     }
 }
 
@@ -65,12 +88,14 @@ html, body {
 
     .auth-card,
     .auth-card.auth-wide {
-        width: min(100% - 1rem, 640px);
+        width: min(100% - 1rem, 640px) !important;
         margin: 1rem auto;
-        padding: 1.25rem;
+        padding: 1.15rem;
     }
+    .privacy-scroll-box { height: 195px !important; }
     .panel { padding: 1rem; }
-    .stat-card .num, .monitor-card .num { font-size: 1.5rem; }
+    .stat-card { padding: .85rem; }
+    .stat-card .num, .monitor-card .num { font-size: 1.45rem; }
     .footer-pup { font-size: .72rem; }
 
     /* Group banners & provider tabs */
@@ -80,15 +105,29 @@ html, body {
     }
     .group-banner .gb-text h2 { font-size: 1.25rem; }
 
+    /* Staff heading & category editor */
+    .vs-heading { padding: .25rem 0 .9rem; margin-bottom: 1rem; }
+    .category-editor-dialog { padding: 1rem !important; }
+    .category-editor-dialog > div:first-child { margin: -1rem -1rem .9rem !important; padding: .8rem 1rem !important; }
+    .cat-row .justify-content-end { justify-content: flex-start !important; }
+
     /* Application tracker & document rows */
     .tracker { gap: .25rem; }
     .tracker .lbl { font-size: .72rem; line-height: 1.2; }
     .doc-row { padding: .85rem; }
     .doc-row .file-name { max-width: 100%; }
+    .docs-head { padding: .85rem 1rem !important; flex-wrap: wrap; gap: .4rem; }
+    .docs-list { padding: 0 1rem .5rem !important; }
+    .docs-panel .doc-row.needs-fix { margin: 0 -1rem !important; padding: .9rem 1rem !important; }
 
-    /* Pagination & button groups wrap cleanly */
+    /* Requirement builder rows */
+    .req-row { flex-wrap: wrap; gap: .45rem; }
+    .req-row .req-type { max-width: 100% !important; flex: 1 1 160px !important; }
+
+    /* Pagination, button groups, preview modal */
     .pagination { flex-wrap: wrap; gap: .25rem; }
     .btn-group { flex-wrap: wrap; gap: .25rem; }
+    #previewModal iframe { height: 60vh !important; }
 }
 
 /* =====================================================================
@@ -96,12 +135,10 @@ html, body {
    ===================================================================== */
 @media (max-width: 575.98px) {
     .info-list-wide {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr !important;
         gap: .15rem;
     }
-    .info-list-wide dt {
-        margin-top: .5rem;
-    }
+    .info-list-wide dt { margin-top: .5rem; }
     .sch-meta {
         grid-template-columns: 1fr;
         gap: .35rem;
@@ -118,7 +155,8 @@ html, body {
         text-align: left;
         width: 100%;
     }
-    .tracker li::before {
+    .tracker li::before,
+    .tracker li::after {
         display: none;
     }
     .tracker .dot {
@@ -131,5 +169,13 @@ html, body {
     }
     .modal-footer > * {
         flex: 1 1 auto;
+    }
+    .about-modal-panel {
+        width: calc(100vw - 1.5rem) !important;
+        max-height: 88vh !important;
+    }
+    .d-flex.gap-2 > .btn,
+    .d-flex.gap-2 > a.btn {
+        max-width: 100%;
     }
 }
