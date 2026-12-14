@@ -68,8 +68,13 @@ require __DIR__ . '/../../includes/layout/header.php';
     <a class="back-btn mb-3" href="<?= url('staff/monitoring/monitor.php') ?>"><i class="bi bi-arrow-left"></i> Back to Monitor</a>
 <?php endif; ?>
 
-<h1 class="vs-title mb-2"><?= $selected ? e($selected['heading']) : 'Monitor' ?></h1>
-<p class="text-muted mb-3">Select a <?= $selected ? 'municipality' : 'scholarship' ?> to see its applicants.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="vs-title mb-2"><?= $selected ? e($selected['heading']) : 'Monitor' ?></h1>
+        <p class="text-muted mb-0">Select a <?= $selected ? 'municipality' : 'scholarship' ?> to see its applicants.</p>
+    </div>
+    <a class="back-btn" href="<?= url('staff/monitoring/db_monitor.php') ?>"><i class="bi bi-database-check"></i> DB &amp; Trigger Monitor</a>
+</div>
 
 <?php if (!$rows): ?>
     <div class="panel text-center text-muted py-5">No scholarships yet.</div>

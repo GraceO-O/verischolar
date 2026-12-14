@@ -1,11 +1,38 @@
-/* Shared tablet and mobile responsive adjustments. */
+/* Shared tablet and mobile responsive adjustments (loaded last in style.css). */
+
+/* Global horizontal-overflow guard across all viewports */
+html, body {
+    overflow-x: clip;
+}
+.panel, .card, .modal-content {
+    max-width: 100%;
+}
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+}
 
 /* =====================================================================
-   Responsive
+   Tablet & Small Desktop (<= 991.98px)
    ===================================================================== */
 @media (max-width: 991.98px) {
     .sch-cover { height: 170px; }
+    .navbar-pup .navbar-nav {
+        padding-top: .5rem;
+        padding-bottom: .35rem;
+        gap: .25rem;
+    }
+    .navbar-pup .nav-link {
+        padding: .5rem .4rem;
+    }
+    .bell-menu {
+        width: min(380px, calc(100vw - 2rem));
+        max-width: 100%;
+    }
 }
+
+/* =====================================================================
+   Mobile Landscape / Large Phones (<= 767.98px)
+   ===================================================================== */
 @media (max-width: 767.98px) {
     body { font-size: .88rem; }
     main.container { padding-top: 1rem !important; padding-bottom: 1rem !important; }
@@ -36,8 +63,73 @@
     .role-btn { padding: 1.2rem .75rem; min-height: 72px; }
     .role-btn .role-title { font-size: 1.05rem; }
 
-    .auth-card { margin: 1rem auto; padding: 1.25rem; }
-    .stat-card .num, .monitor-card .num { font-size: 1.6rem; }
+    .auth-card,
+    .auth-card.auth-wide {
+        width: min(100% - 1rem, 640px);
+        margin: 1rem auto;
+        padding: 1.25rem;
+    }
+    .panel { padding: 1rem; }
+    .stat-card .num, .monitor-card .num { font-size: 1.5rem; }
     .footer-pup { font-size: .72rem; }
+
+    /* Group banners & provider tabs */
+    .group-banner {
+        min-height: 120px;
+        padding: 1rem;
+    }
+    .group-banner .gb-text h2 { font-size: 1.25rem; }
+
+    /* Application tracker & document rows */
+    .tracker { gap: .25rem; }
+    .tracker .lbl { font-size: .72rem; line-height: 1.2; }
+    .doc-row { padding: .85rem; }
+    .doc-row .file-name { max-width: 100%; }
+
+    /* Pagination & button groups wrap cleanly */
+    .pagination { flex-wrap: wrap; gap: .25rem; }
+    .btn-group { flex-wrap: wrap; gap: .25rem; }
 }
 
+/* =====================================================================
+   Small Phones (<= 575.98px)
+   ===================================================================== */
+@media (max-width: 575.98px) {
+    .info-list-wide {
+        grid-template-columns: 1fr;
+        gap: .15rem;
+    }
+    .info-list-wide dt {
+        margin-top: .5rem;
+    }
+    .sch-meta {
+        grid-template-columns: 1fr;
+        gap: .35rem;
+    }
+    .tracker {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: .65rem;
+    }
+    .tracker li {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        text-align: left;
+        width: 100%;
+    }
+    .tracker li::before {
+        display: none;
+    }
+    .tracker .dot {
+        margin: 0;
+        flex: 0 0 auto;
+    }
+    .modal-footer {
+        flex-wrap: wrap;
+        gap: .4rem;
+    }
+    .modal-footer > * {
+        flex: 1 1 auto;
+    }
+}
