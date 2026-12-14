@@ -9,17 +9,21 @@ VeriScholar streamlines scholarship announcements, student document submissions,
 ## Key Features
 
 ### Student Portal (`student/`)
-* **Browse Scholarships:** View available scholarships grouped by provider/category with slots, deadlines, and required documents.
-* **OTP Account Registration & Password Reset:** Email-verified signup and password recovery (`signup_otps`) with login rate-limiting (`login_attempts`).
-* **Online Application & File Upload:** Submit applications with PDF/image requirement uploads (up to `MAX_UPLOAD_BYTES`, default 5 MB) stored securely outside direct web listing (`uploads/` + `download.php`).
-* **Application Tracking & Resubmission:** Track application progress (`Submitted` → `Under Review` → `Requirements Verified` → `Forwarded to Providers`) and re-upload corrected documents when marked `Needs Correction`.
-* **In-App & Email Notifications:** Real-time notification bell plus queued email alerts.
+* **Browse Scholarships (`student/applications/home.php`):** View available scholarships grouped by provider/category with available slots, deadlines, applicant type (`New`, `Existing`, `Both`), and required documents.
+* **OTP Registration, Login & Password Reset (`student/account/auth.php`, `forgot_password.php`):** Email-verified signup and password recovery (`signup_otps`) with login rate-limiting (`login_attempts`).
+* **Profile Management (`student/account/profile.php`):** View registered student details, add a Student Number if not yet set, and change passwords (including forced reset for temporary passwords).
+* **Online Application & Secure Uploads (`student/applications/apply.php`, `download.php`):** Submit applications with PDF/JPG/PNG requirement uploads (up to `MAX_UPLOAD_BYTES`, default 5 MB) stored in `uploads/` and served through authenticated `download.php`.
+* **Application Tracking & Versioned Resubmission (`student/applications/my_applications.php`, `application.php`):** Track progress across four statuses (`Submitted` → `Under Review` → `Requirements Verified` → `Forwarded to Providers`) and re-upload corrected documents when marked `Needs Correction`.
+* **In-App & Email Notifications (`includes/layout/notif_bell.php`, `student/notifications/notifications_read.php`):** Unread notification bell with mark-all-read support plus queued email alerts.
 
 ### OSAS Staff & Admin Portal (`staff/`)
-* **Scholarship & Category Management:** Create, edit, and close scholarships; manage provider categories and crop/upload provider cover banners.
-* **Applicant & Document Review:** Search/filter applicants, preview uploaded PDFs/images inline, mark individual documents `Verified` or `Needs Correction` with remarks, and advance application statuses.
-* **Provider Forwarding & CSV Export:** Record batches forwarded to external scholarship providers (`provider_submissions`) and export applicant data.
-* **Monitoring & Audit (`staff/monitoring/monitor.php`):** Inspect live database statistics, activity logs, triggers, and email queue status.
+* **Scholarship & Category Management (`staff/scholarships/home.php`, `scholarship_form.php`):** Create, edit, and manage scholarships, requirements, and provider categories, including interactive provider banner cropping.
+* **Applicant Monitoring & Document Review (`staff/monitoring/monitor.php`, `staff/applicants/applicants.php`, `application_view.php`):** Paginated scholarship monitoring (with municipality grouping for Local Government Scholarships), applicant search/filtering, inline PDF/image preview, per-document verification (`Verified` / `Needs Correction` with remarks), and status updates.
+* **Send Update (`staff/applicants/update_match.php`, `applicant_suggest.php`):** Live applicant name-matching tool to send targeted scholarship updates/announcements to matched applicants.
+* **Provider Forwarding (`staff/scholarships/submit_provider.php`):** Record batches forwarded to scholarship providers (`provider_submissions`) and mark complete applications as `Forwarded to Providers`.
+* **Excel Export (`staff/exports/export.php`, `export_prepare.php`, `includes/services/xlsx_writer.php`):** Export complete, verified applicant records to `.xlsx` spreadsheets.
+* **Account & Student Management (`staff/account/account.php`):** Staff password management (with forced first-login password change), student account tools, and admin-only OSAS staff account management.
+* **Database Monitoring (`staff/monitoring/db_monitor.php`):** Inspect live PostgreSQL table counts, triggers, activity logs, and email queue status.
 
 ### Database & Security Architecture
 * **Connection-Level Least Privilege (`sql/roles.sql` + `includes/core/db.php`):** Connects directly as the lowest-privilege PostgreSQL role matching the active PHP session (`verischolar_guest`, `verischolar_student`, `verischolar_staff`, or `verischolar_admin`) — never using the `postgres` superuser for web traffic.
