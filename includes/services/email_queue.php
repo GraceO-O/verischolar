@@ -22,6 +22,9 @@ if (!function_exists('email_queue_db')) {
     /** Shared PDO connection (PostgreSQL). */
     function email_queue_db(): PDO
     {
+        if (function_exists('db')) {
+            return db();
+        }
         static $pdo = null;
         if ($pdo === null) {
             $dsn = sprintf('pgsql:host=%s;port=%s;dbname=%s', DB_HOST, DB_PORT, DB_NAME);

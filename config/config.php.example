@@ -4,12 +4,18 @@ declare(strict_types=1);
 /* ---------- Application ---------- */
 const APP_NAME = 'VeriScholar';
 
-/* ---------- Database (non-superuser role from sql/roles.sql) ---------- */
-const DB_HOST = '127.0.0.1';
-const DB_NAME = 'verischolar';
-const DB_USER = 'verischolar_admin';
-const DB_PASS = 'ChangeMe_Admin_2026!';
-const DB_PORT = '5432';
+/* ---------- Database (non-superuser least-privilege roles from sql/roles.sql) ---------- */
+const DB_HOST         = '127.0.0.1';
+const DB_NAME         = 'verischolar';
+const DB_USER         = 'verischolar_admin';
+const DB_PASS         = 'adminme!';
+const DB_STAFF_USER   = 'verischolar_staff';
+const DB_STAFF_PASS   = 'staffme!';
+const DB_STUDENT_USER = 'verischolar_student';
+const DB_STUDENT_PASS = 'studentme!';
+const DB_GUEST_USER   = 'verischolar_guest';
+const DB_GUEST_PASS   = 'guestme!';
+const DB_PORT         = '5432';
 
 /* ---------- Uploads ---------- */
 const UPLOAD_DIR       = __DIR__ . '/../uploads/';

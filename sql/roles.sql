@@ -3,17 +3,28 @@
 
 BEGIN;
 
--- 1. Create roles idempotently (change passwords before production use)
+-- 1. Create roles idempotently and ensure passwords match
 DO $$
 BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verischolar_guest') THEN
+        CREATE ROLE verischolar_guest LOGIN PASSWORD 'guestme!';
+    ELSE
+        ALTER ROLE verischolar_guest WITH LOGIN PASSWORD 'guestme!';
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verischolar_student') THEN
-        CREATE ROLE verischolar_student LOGIN PASSWORD 'studentme';
+        CREATE ROLE verischolar_student LOGIN PASSWORD 'studentme!';
+    ELSE
+        ALTER ROLE verischolar_student WITH LOGIN PASSWORD 'studentme!';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verischolar_staff') THEN
-        CREATE ROLE verischolar_staff LOGIN PASSWORD 'staffme';
+        CREATE ROLE verischolar_staff LOGIN PASSWORD 'staffme!';
+    ELSE
+        ALTER ROLE verischolar_staff WITH LOGIN PASSWORD 'staffme!';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'verischolar_admin') THEN
-        CREATE ROLE verischolar_admin LOGIN PASSWORD 'adminme';
+        CREATE ROLE verischolar_admin LOGIN PASSWORD 'adminme!';
+    ELSE
+        ALTER ROLE verischolar_admin WITH LOGIN PASSWORD 'adminme!';
     END IF;
 END $$;
 
@@ -24,7 +35,15 @@ REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL PROCEDURES IN SCHEMA public FROM PUBLIC;
 
-GRANT USAGE ON SCHEMA public TO verischolar_student, verischolar_staff, verischolar_admin;
+GRANT USAGE ON SCHEMA public TO verischolar_guest, verischolar_student, verischolar_staff, verischolar_admin;
+
+-- 2b. Guest / unauthenticated role (bare minimum for public pages, login, and student signup)
+GRANT SELECT ON providers, scholarships, scholarship_requirements, staff TO verischolar_guest;
+GRANT SELECT, INSERT, UPDATE ON students, signup_otps TO verischolar_guest;
+GRANT SELECT, INSERT, DELETE ON login_attempts TO verischolar_guest;
+GRANT DELETE ON signup_otps TO verischolar_guest;
+GRANT SELECT, INSERT ON email_queue, activity_log TO verischolar_guest;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO verischolar_guest;
 
 -- 3. Student role (least privilege: no access to staff table or staff procedures)
 GRANT SELECT ON providers, scholarships, scholarship_requirements TO verischolar_student;
