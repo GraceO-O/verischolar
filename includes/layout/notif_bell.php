@@ -47,8 +47,9 @@ $bellMeta = [
 }
 </style>
 <li class="nav-item dropdown" id="notif-bell" data-read-url="<?= url('student/notifications/notifications_read.php') ?>">
-    <a class="nav-link icon-link bell-btn" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+    <a class="nav-link icon-link bell-btn d-flex align-items-center" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9z"/><path d="M10 19a2 2 0 0 0 4 0"/></svg>
+        <span class="d-lg-none ms-2">Notifications</span>
         <span class="bell-badge<?= $unread > 0 ? '' : ' d-none' ?>" id="bell-badge"><?= $bellBadge ?></span>
     </a>
     <div class="dropdown-menu dropdown-menu-end bell-menu">

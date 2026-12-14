@@ -13,6 +13,11 @@ html, body {
 img, video, iframe {
     max-width: 100%;
 }
+/* Hide native Edge/IE password reveal icon so only our custom eye button shows */
+input::-ms-reveal,
+input::-ms-clear {
+    display: none;
+}
 
 /* =====================================================================
    Small Desktops / Large Tablets (<= 1199.98px)
@@ -35,7 +40,24 @@ img, video, iframe {
         gap: .25rem;
     }
     .navbar-pup .nav-link {
-        padding: .5rem .4rem;
+        padding: .55rem .75rem;
+        border-bottom: 0 !important;
+        border-left: 3px solid transparent;
+    }
+    .navbar-pup .nav-link.active {
+        border-left-color: var(--pup-gold);
+    }
+    .navbar-pup .icon-link {
+        justify-content: flex-start;
+    }
+    .navbar-pup .bell-badge {
+        position: static;
+        margin-left: .45rem;
+    }
+    .navbar-pup .navbar-nav .nav-item:last-child {
+        margin-top: .25rem;
+        padding-top: .25rem;
+        border-top: 1px solid rgba(255, 255, 255, .14);
     }
     .bell-menu {
         width: min(380px, calc(100vw - 2rem));
@@ -128,6 +150,11 @@ img, video, iframe {
     .pagination { flex-wrap: wrap; gap: .25rem; }
     .btn-group { flex-wrap: wrap; gap: .25rem; }
     #previewModal iframe { height: 60vh !important; }
+    .info-list-wide {
+        grid-template-columns: 1fr !important;
+        gap: .15rem;
+    }
+    .info-list-wide dt { margin-top: .5rem; }
 }
 
 /* =====================================================================

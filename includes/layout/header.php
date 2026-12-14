@@ -46,10 +46,12 @@ $unread    = ($area === 'student' && student_logged_in()) ? unread_notification_
                     <li class="nav-item"><a class="nav-link<?= $navActive('applications') ?>" href="<?= url('student/applications/my_applications.php') ?>">My Applications</a></li>
                     <?php require __DIR__ . '/notif_bell.php'; ?>
                     <li class="nav-item">
-                        <a class="nav-link icon-link<?= $navActive('profile') ?>" href="<?= url('student/account/profile.php') ?>" title="Account/Profile" aria-label="Account/Profile">
+                        <a class="nav-link icon-link d-flex align-items-center<?= $navActive('profile') ?>" href="<?= url('student/account/profile.php') ?>" title="Account/Profile" aria-label="Account/Profile">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+                            <span class="d-lg-none ms-2">Account / Profile</span>
                         </a>
                     </li>
+                    <li class="nav-item"><a class="nav-link" href="<?= url('student/account/logout.php') ?>">Log Out</a></li>
                 <?php endif; ?>
             <?php elseif (staff_logged_in()): ?>
                 <li class="nav-item"><a class="nav-link<?= $navActive('home') ?>" href="<?= url('staff/scholarships/home.php') ?>">Home</a></li>

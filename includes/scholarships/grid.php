@@ -137,8 +137,29 @@ $renderCard = static function (array $s, string $heading, string $fallbackImg) u
 .sch-card.is-closed .sch-cover.is-empty { filter: grayscale(.85); opacity: .85; }
 .group-banner .gb-actions { position: absolute; top: 12px; right: 12px; display: flex; gap: .5rem; z-index: 3; }
 .group-banner .gb-actions .gb-delete { position: static; }
-/* provider banner: fixed 5:1 ratio, so a cropped cover fits exactly */
-.group-banner { height: auto !important; aspect-ratio: 5 / 1; min-height: 150px; }
+/* provider banner: fixed 5:1 ratio on desktop, bounded height on mobile/tablet */
+.group-banner { width: 100%; max-width: 100%; height: auto !important; aspect-ratio: 5 / 1; min-height: 150px; }
+@media (max-width: 991.98px) {
+    .group-banner { aspect-ratio: auto !important; height: 140px !important; min-height: 0 !important; }
+    .gt-heading-row { display: flex !important; padding: .1rem .35rem .35rem !important; width: 100%; }
+    .gt-heading-row .gt-label { display: block !important; font-size: .65rem; }
+    .group-tabs { flex-wrap: wrap; overflow-x: visible; gap: .45rem; padding: .65rem; }
+    .group-tab {
+        flex: 0 1 auto; max-width: 100%; white-space: normal; font-size: .84rem;
+        padding: .5rem .8rem; background: #faf8f5; border: 1px solid var(--line);
+        border-left: 3px solid transparent; border-bottom: 1px solid var(--line);
+    }
+    .group-tab.active {
+        background: var(--pup-maroon); border-color: var(--pup-maroon);
+        border-left: 3px solid var(--pup-gold); color: #fff;
+        box-shadow: 0 2px 6px rgba(107, 15, 15, .18);
+    }
+    .group-tabs > button { flex: 0 0 100%; width: 100% !important; margin-top: .25rem !important; white-space: normal; padding: .48rem .75rem; }
+}
+@media (max-width: 575.98px) {
+    .group-tab { flex: 1 1 100%; padding: .55rem .75rem; }
+    .gt-thumb { display: block !important; width: 32px !important; height: 32px !important; }
+}
 .bc-backdrop { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); padding: 1rem; }
 .bc-backdrop[hidden] { display: none; }
 .bc-dialog { background: #fff; border-radius: 14px; padding: 1.25rem; width: min(860px, 94vw); box-shadow: 0 20px 50px rgba(0,0,0,.35); }

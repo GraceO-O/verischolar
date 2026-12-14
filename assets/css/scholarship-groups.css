@@ -77,13 +77,20 @@
 .gt-count { flex: 0 0 auto; min-width: 1.5rem; padding: .05rem .45rem; border-radius: 999px; background: #ece8e1; color: var(--ink); font-size: .72rem; font-weight: 700; text-align: center; }
 .group-tab.active .gt-count { background: var(--pup-gold); color: #2b2100; }
 
-/* tablet / phone: the tabs become a row on top that scrolls sideways */
+/* tablet / phone: the tabs wrap cleanly without horizontal clipping */
 @media (max-width: 991.98px) {
     .group-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-    .group-tabs { position: static; display: flex; gap: .4rem; overflow-x: auto; padding: .5rem; -webkit-overflow-scrolling: touch; }
-    .gt-label { display: none; }
-    .group-tab { flex: 0 0 auto; margin: 0; white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
-    .group-tab.active { border-bottom-color: var(--pup-gold); }
+    .group-tabs { position: static; display: flex; flex-wrap: wrap; gap: .45rem; overflow-x: visible; padding: .65rem; }
+    .gt-heading-row { display: flex; padding: .1rem .35rem .35rem; width: 100%; }
+    .gt-label { display: block; font-size: .65rem; }
+    .group-tab {
+        flex: 0 1 auto; max-width: 100%; margin: 0; white-space: normal; font-size: .84rem;
+        padding: .5rem .8rem; background: #faf8f5; border: 1px solid var(--line); border-left: 3px solid transparent;
+    }
+    .group-tab.active {
+        background: var(--pup-maroon); border-color: var(--pup-maroon);
+        border-left-color: var(--pup-gold); color: #fff;
+    }
 }
 
 /* tabs with a small photo of the provider */
