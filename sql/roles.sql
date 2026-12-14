@@ -39,10 +39,11 @@ GRANT USAGE ON SCHEMA public TO verischolar_guest, verischolar_student, verischo
 
 -- 2b. Guest / unauthenticated role (bare minimum for public pages, login, and student signup)
 GRANT SELECT ON providers, scholarships, scholarship_requirements, staff TO verischolar_guest;
-GRANT SELECT, INSERT, UPDATE ON students, signup_otps TO verischolar_guest;
+GRANT SELECT (id, scholarship_id, status) ON applications TO verischolar_guest;
+GRANT SELECT, INSERT, UPDATE ON students, signup_otps, email_queue TO verischolar_guest;
 GRANT SELECT, INSERT, DELETE ON login_attempts TO verischolar_guest;
 GRANT DELETE ON signup_otps TO verischolar_guest;
-GRANT SELECT, INSERT ON email_queue, activity_log TO verischolar_guest;
+GRANT SELECT, INSERT ON activity_log TO verischolar_guest;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO verischolar_guest;
 
 -- 3. Student role (least privilege: no access to staff table or staff procedures)
@@ -64,7 +65,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON providers, scholarships, scholarship_req
 GRANT SELECT, UPDATE ON students, staff, applications, application_documents TO verischolar_staff;
 GRANT SELECT ON document_files TO verischolar_staff;
 GRANT SELECT, INSERT, UPDATE ON provider_submissions, provider_submission_items TO verischolar_staff;
-GRANT SELECT, INSERT ON activity_log, notifications, email_queue TO verischolar_staff;
+GRANT SELECT, INSERT ON activity_log, notifications TO verischolar_staff;
+GRANT SELECT, INSERT, UPDATE ON email_queue TO verischolar_staff;
 GRANT SELECT, INSERT, DELETE ON login_attempts TO verischolar_staff;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO verischolar_staff;
 
